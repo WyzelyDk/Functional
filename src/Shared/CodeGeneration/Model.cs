@@ -161,25 +161,6 @@ internal sealed record OperationSpec
     internal bool HasIndependentDelegate => Delegates.Any(@delegate => @delegate.Independent);
 
     /// <summary>
-    /// Gets the variants to generate: nine for an operation with a delegate, 27 when a second delegate has a kind of its own,
-    /// three (one per receiver) for an operation without a delegate.
-    /// </summary>
-    internal IReadOnlyList<Variant> Variants
-    {
-        get
-        {
-            var variants = (Delegates.Length == 0, HasIndependentDelegate) switch
-            {
-                (true, _) => Variant.ReceiverOnly,
-                (_, true) => Variant.AllWithSecond,
-                _ => Variant.All,
-            };
-
-            return SkipsSyncReceiver ? [.. variants.Where(variant => variant.Receiver != Wrapper.None)] : variants;
-        }
-    }
-
-    /// <summary>
     /// Gets a value indicating whether the operation exists only for a <c>Task</c> or <c>ValueTask</c> receiver,
     /// because the synchronous one is an instance method of the receiver type.
     /// </summary>
@@ -241,6 +222,23 @@ internal sealed record OperationSpec
     /// so the overloads that take a function that returns a task must not be preferred over the others: the call is ambiguous and the literal needs a type.
     /// </summary>
     internal bool HasFixedValueDelegates => Delegates.Length > 0 && Delegates.All(IsFixedValue);
+
+    /// <summary>
+    /// Gets the variants to generate: nine for an operation with a delegate, 27 when a second delegate has a kind of its own,
+    /// three (one per receiver) for an operation without a delegate.
+    /// </summary>
+    /// <returns>The variants, in the order they are generated.</returns>
+    internal IReadOnlyList<Variant> GetVariants()
+    {
+        var variants = (Delegates.Length == 0, HasIndependentDelegate) switch
+        {
+            (true, _) => Variant.ReceiverOnly,
+            (_, true) => Variant.AllWithSecond,
+            _ => Variant.All,
+        };
+
+        return SkipsSyncReceiver ? [.. variants.Where(variant => variant.Receiver != Wrapper.None)] : variants;
+    }
 
     private static bool Mentions(string text, string name) =>
         Regex.IsMatch(text, $@"\b{Regex.Escape(name)}\b", RegexOptions.None, TimeSpan.FromSeconds(1));

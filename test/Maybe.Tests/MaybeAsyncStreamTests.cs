@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Wyzely.Functional.MaybeTests;
 
 // The questions about a sequence exist for an asynchronous stream too. A stream is read once, in order, and only as far as the answer needs.
@@ -200,6 +202,7 @@ public sealed class MaybeAsyncStreamTests
     }
 
     [Fact]
+    [SuppressMessage("Sonar", "S9426", Justification = "Enumerating without a token is what this test exercises.")]
     internal async Task Choose_can_be_enumerated_again_and_also_without_a_token()
     {
         var stream = AsyncStreams.Of(Maybe.Some(1), Maybe.Some(2)).Choose();
@@ -293,5 +296,5 @@ public sealed class MaybeAsyncStreamTests
     private static ValueTask<Maybe<int>> AsValueTask(ValueTask<Maybe<int>> task) => task;
 
     private static IAsyncEnumerable<int> Chosen(CancellationToken own) =>
-        MaybeCollectionExtensions.ChooseCore<int, int>(AsyncStreams.Cancellable([1, 2, 3]), static item => new ValueTask<Maybe<int>>(Maybe.Some(item)), own);
+        MaybeCollectionExtensions.ChooseCore(AsyncStreams.Cancellable([1, 2, 3]), static item => new ValueTask<Maybe<int>>(Maybe.Some(item)), own);
 }

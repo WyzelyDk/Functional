@@ -13,8 +13,13 @@ namespace Wyzely.Functional;
 /// </summary>
 public abstract class RewriteCodeFixProvider : CodeFixProvider
 {
+    private readonly Lazy<ImmutableArray<string>> _fixableDiagnosticIds;
+
+    /// <summary>Initializes a new instance of the <see cref="RewriteCodeFixProvider" /> class.</summary>
+    protected RewriteCodeFixProvider() => _fixableDiagnosticIds = new Lazy<ImmutableArray<string>>(SortedIds);
+
     /// <inheritdoc />
-    public sealed override ImmutableArray<string> FixableDiagnosticIds => [.. Titles.Keys.OrderBy(id => id, StringComparer.Ordinal)];
+    public sealed override ImmutableArray<string> FixableDiagnosticIds => _fixableDiagnosticIds.Value;
 
     /// <summary>Gets the title of the fix for each diagnostic id that the provider fixes.</summary>
     protected abstract ImmutableDictionary<string, string> Titles { get; }
@@ -57,6 +62,8 @@ public abstract class RewriteCodeFixProvider : CodeFixProvider
     /// <param name="diagnostic">The diagnostic, with the properties that the analyzer put on it.</param>
     /// <returns>The node to put in its place, or <see langword="null"/> when the code does not have the expected shape.</returns>
     protected abstract SyntaxNode? Rewrite(SyntaxNode target, Diagnostic diagnostic);
+
+    private ImmutableArray<string> SortedIds() => [.. Titles.Keys.OrderBy(id => id, StringComparer.Ordinal)];
 
     private async Task<Document> ApplyAsync(Document document, SyntaxNode target, Diagnostic diagnostic, CancellationToken token)
     {

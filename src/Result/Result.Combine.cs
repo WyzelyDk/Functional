@@ -86,7 +86,7 @@ public readonly partial struct Result
     {
         Guard.NotNull(results, nameof(results));
 
-        return CombineValueTasks<Result, Result>(results, CombineCore);
+        return CombineValueTasks(results, CombineCore);
     }
 
     /// <summary>Waits for all value tasks and combines their results, which carry a value, into one result that carries the list of the values.</summary>
@@ -102,7 +102,7 @@ public readonly partial struct Result
     {
         Guard.NotNull(results, nameof(results));
 
-        return CombineValueTasks<Result<T>, Result<IReadOnlyList<T>>>(results, CombineCore);
+        return CombineValueTasks(results, CombineCore);
     }
 
     // A value task that has already completed successfully is read as it is, so that no Task is made for it; only the others become tasks,

@@ -112,7 +112,7 @@ public sealed class JsonGuardTests
         var read = JsonSerializer.Deserialize<Failure>("{\"Error\":null}");
 
         Assert.Multiple(
-            () => Assert.Equal("{\"Error\":null}", written),
+            () => Assert.Equal(/*lang=json,strict*/ "{\"Error\":null}", written),
             () => Assert.Null(read!.Error));
     }
 

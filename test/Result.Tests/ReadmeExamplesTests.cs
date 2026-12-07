@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 
@@ -270,14 +271,15 @@ public sealed class ReadmeExamplesTests
 
     // docs/result/getting-started.md
     [Fact]
+    [SuppressMessage("Style", "JSON001:Invalid JSON pattern", Justification = "This is a test case for invalid JSON.")]
     internal async Task The_typed_try_example_catches_one_kind_of_exception_and_narrows_it_with_a_condition()
     {
         using var source = new CancellationTokenSource();
         var cancellationToken = source.Token;
 
         var order = Result.Try(
-            () => System.Text.Json.JsonSerializer.Deserialize<Order>("not json"),
-            (System.Text.Json.JsonException exception) => Error.FromException(exception, "The order is not valid JSON."));
+            () => JsonSerializer.Deserialize<Order>("not json"),
+            (JsonException exception) => Error.FromException(exception, "The order is not valid JSON."));
 
         var response = await Result.Try(
             static async () =>
@@ -291,7 +293,7 @@ public sealed class ReadmeExamplesTests
 
         Assert.Multiple(
             () => Assert.Equal("The order is not valid JSON.", order.GetError().Message),
-            () => Assert.IsType<System.Text.Json.JsonException>(order.GetError().Exception),
+            () => Assert.IsType<JsonException>(order.GetError().Exception),
             () => Assert.Equal(ErrorKind.Timeout, response.GetError().Kind));
     }
 
@@ -405,8 +407,8 @@ public sealed class ReadmeExamplesTests
             static error => new OrderResponse(null, error.Message));
 
         Assert.Multiple(
-            () => Assert.Equal("{\"OrderId\":42,\"Problem\":null}", JsonSerializer.Serialize(created)),
-            () => Assert.Equal("{\"OrderId\":null,\"Problem\":\"No such order.\"}", JsonSerializer.Serialize(rejected)));
+            () => Assert.Equal(/*lang=json,strict*/ "{\"OrderId\":42,\"Problem\":null}", JsonSerializer.Serialize(created)),
+            () => Assert.Equal(/*lang=json,strict*/ "{\"OrderId\":null,\"Problem\":\"No such order.\"}", JsonSerializer.Serialize(rejected)));
     }
 
     // The snippets of docs/result/testing.md: the code under test is Prices, at the end of this class.

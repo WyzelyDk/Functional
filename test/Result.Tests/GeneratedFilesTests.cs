@@ -37,7 +37,10 @@ public sealed class GeneratedFilesTests
 
         Assert.Multiple(
             () => Assert.Equal(
-                Operations.All.Sum(operation => operation.Variants.Count) + zipFiles + ConditionalFactoryEmitter.FileCount + NotNullFactoryEmitter.FileCount,
+                Operations.All.Sum(operation => operation.GetVariants().Count)
+                + zipFiles
+                + ConditionalFactoryEmitter.FileCount
+                + NotNullFactoryEmitter.FileCount,
                 files.Length),
             () => Assert.All(files, file => Assert.Contains(Path.GetFileName(Path.GetDirectoryName(file))!, operationNames)),
             () => Assert.All(files, file => Assert.Single(File.ReadAllLines(file), line => line.StartsWith("    public static ", StringComparison.Ordinal))));

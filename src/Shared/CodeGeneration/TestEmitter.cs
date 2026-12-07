@@ -21,7 +21,7 @@ internal sealed class TestEmitter(GeneratorProfile profile)
 
         foreach (var testCase in operation.Tests)
         {
-            foreach (var variant in operation.Variants)
+            foreach (var variant in operation.GetVariants())
             {
                 if (!first)
                 {
