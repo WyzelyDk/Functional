@@ -8,7 +8,7 @@ public sealed class AnalyzerRoslynVersionTests
     [Fact]
     internal void The_analyzers_do_not_reference_a_newer_Roslyn_than_the_oldest_supported_compiler()
     {
-        var assembly = typeof(Wyzely.Functional.ResultAnalyzers.ResultUsageAnalyzer).Assembly;
+        var assembly = typeof(ResultAnalyzers.ResultUsageAnalyzer).Assembly;
 
         Assert.Multiple(
             () => Assert.True(RoslynReferences.Count(assembly) > 0),
@@ -18,7 +18,7 @@ public sealed class AnalyzerRoslynVersionTests
     [Fact]
     internal void The_code_fixes_do_not_reference_a_newer_Roslyn_than_the_oldest_supported_compiler()
     {
-        var assembly = typeof(Wyzely.Functional.ResultAnalyzers.UncheckedAccessCodeFixProvider).Assembly;
+        var assembly = typeof(ResultAnalyzers.UncheckedAccessCodeFixProvider).Assembly;
 
         Assert.Multiple(
             () => Assert.True(RoslynReferences.Count(assembly) > 0),

@@ -37,7 +37,7 @@ internal static class CodeFixTesting
         [
             .. diagnostics
                 .OrderBy(diagnostic => diagnostic.Id, StringComparer.Ordinal)
-                .Select(diagnostic => diagnostic.GetMessage(System.Globalization.CultureInfo.InvariantCulture)),
+                .Select(diagnostic => diagnostic.GetMessage(CultureInfo.InvariantCulture)),
         ];
     }
 

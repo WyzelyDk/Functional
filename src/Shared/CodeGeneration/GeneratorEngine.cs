@@ -70,7 +70,7 @@ internal sealed class GeneratorEngine(GeneratorProfile profile, IReadOnlyList<Op
 
         foreach (var operation in operations)
         {
-            foreach (var variant in operation.Variants)
+            foreach (var variant in operation.GetVariants())
             {
                 var delegatePart = operation.Delegates.Length == 0 ? string.Empty : $".{FilePart(variant.Delegate)}";
                 var secondPart = operation.HasIndependentDelegate ? $".{FilePart(variant.Second)}" : string.Empty;

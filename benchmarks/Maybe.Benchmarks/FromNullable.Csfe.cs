@@ -27,9 +27,9 @@ public partial class FromNullable
 
     [Benchmark]
     [BenchmarkCategory("ReferencePresent")]
-    public int CsfeRef() => CsfeString.From(_presentText!).Match(static s => s.Length, static () => -1);
+    public int CsfeRef() => CsfeString.From(_presentText).Match(static s => s.Length, static () => -1);
 
     [Benchmark]
     [BenchmarkCategory("ReferenceAbsent")]
-    public int CsfeRefAbsent() => CsfeString.From(_absentText!).Match(static s => s.Length, static () => -1);
+    public int CsfeRefAbsent() => CsfeString.From(_absentText).Match(static s => s.Length, static () => -1);
 }

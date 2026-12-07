@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Wyzely.Functional.ResultTests;
 
 // The helpers for sequences of results exist for an asynchronous stream too: Combine and Partition collect it, BindEach turns a result of a
@@ -236,6 +238,7 @@ public sealed class ResultAsyncStreamTests
     }
 
     [Fact]
+    [SuppressMessage("Sonar", "S9426", Justification = "Enumerating without a token is what this test exercises.")]
     internal async Task BindEach_can_be_enumerated_again_and_then_runs_the_selector_again_and_also_without_a_token()
     {
         var calls = 0;
@@ -395,5 +398,5 @@ public sealed class ResultAsyncStreamTests
     }
 
     private static IAsyncEnumerable<Result<int>> Stream(IEnumerable<int> items, CancellationToken own) =>
-        ResultCollectionExtensions.BindEachCore<int, int>(null, items, static item => new ValueTask<Result<int>>(Result.Success(item)), own);
+        ResultCollectionExtensions.BindEachCore(null, items, static item => new ValueTask<Result<int>>(Result.Success(item)), own);
 }

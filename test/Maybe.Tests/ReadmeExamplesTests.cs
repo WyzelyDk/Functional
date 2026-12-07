@@ -499,8 +499,8 @@ public sealed class ReadmeExamplesTests : IDisposable
         var without = Maybe.None<string>().Match(static nickname => new CustomerResponse(nickname), static () => new CustomerResponse(null));
 
         Assert.Multiple(
-            () => Assert.Equal("{\"Nickname\":\"Ada\"}", JsonSerializer.Serialize(withNickname)),
-            () => Assert.Equal("{\"Nickname\":null}", JsonSerializer.Serialize(without)));
+            () => Assert.Equal(/*lang=json,strict*/ "{\"Nickname\":\"Ada\"}", JsonSerializer.Serialize(withNickname)),
+            () => Assert.Equal(/*lang=json,strict*/ "{\"Nickname\":null}", JsonSerializer.Serialize(without)));
     }
 
     private static Maybe<int> ParseAge(string text) =>

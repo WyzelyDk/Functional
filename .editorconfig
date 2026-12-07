@@ -444,10 +444,16 @@ dotnet_diagnostic.AsyncFixer01.severity = silent
 dotnet_diagnostic.AsyncFixer06.severity = silent
 # Identifiers should not match keywords (the railway methods are called Match, Switch and similar)
 dotnet_diagnostic.CA1716.severity = silent
+# Simplify names (an information in the IDE by default; a warning here, so that the build reports what the IDE shows)
+dotnet_diagnostic.IDE0001.severity = warning
+# Simplify member access (an information in the IDE by default; a warning here, so that the build reports what the IDE shows)
+dotnet_diagnostic.IDE0002.severity = warning
 # Remove unnecessary expression value (results are discarded on purpose, for example in tests)
 dotnet_diagnostic.IDE0058.severity = silent
 # Use primary constructor (a suggestion only, because a class with a field and a constructor is often clearer)
 dotnet_diagnostic.IDE0290.severity = suggestion
+# Remove unnecessary nullable warning suppression (an information in the IDE by default; a warning here, so that the build reports what the IDE shows)
+dotnet_diagnostic.IDE0370.severity = warning
 # Naming rule violation (naming is enforced by the StyleCop rules, such as SX1309 below)
 dotnet_diagnostic.IDE1006.severity = silent
 # Methods should not have too many parameters (a Sonar way rule that SonarCloud applies; off by default in the package because it takes parameters)
