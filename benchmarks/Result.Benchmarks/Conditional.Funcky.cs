@@ -14,7 +14,7 @@ public partial class Conditional
         .Select(static x => x > 0 ? x + 1 : x)
         .SelectMany(static x => x > 1 ? Result.Ok(x * 2) : Result.Ok(x))
         .SelectMany(static x => x > 0 ? Result.Ok(x) : Result<int>.Error(FunckyRejected))
-        .Match(static x => x, static _ => -1);
+        .Match(static _ => -1, static x => x);
 
     [Benchmark]
     [BenchmarkCategory("Reference")]
@@ -22,5 +22,5 @@ public partial class Conditional
         .Select(static n => n.Length > 0 ? n.Trim() : n)
         .SelectMany(static n => n.Length > 1 ? Result.Ok(n.TrimEnd()) : Result.Ok(n))
         .SelectMany(static n => n.Length > 0 ? Result.Ok(n) : Result<string>.Error(FunckyRejected))
-        .Match(static n => n.Length, static _ => -1);
+        .Match(static _ => -1, static n => n.Length);
 }

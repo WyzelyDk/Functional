@@ -8,11 +8,11 @@ public partial class Create
 {
     [Benchmark]
     [BenchmarkCategory("Value")]
-    public int FunckyLib() => MakeFuncky(_number).Match(static x => x, static _ => -1);
+    public int FunckyLib() => MakeFuncky(_number).Match(static _ => -1, static x => x);
 
     [Benchmark]
     [BenchmarkCategory("Reference")]
-    public int FunckyRef() => MakeFunckyRef(_customer).Match(static c => c.Name.Length, static _ => -1);
+    public int FunckyRef() => MakeFunckyRef(_customer).Match(static _ => -1, static c => c.Name.Length);
 
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Result<int> MakeFuncky(int value) => Result.Ok(value);

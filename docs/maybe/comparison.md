@@ -8,21 +8,21 @@ FluentResults, ErrorOr and Ardalis.Result have no maybe type; they appear in the
 release date, targets and repository activity of every library. Read that table first for the question "is this library alive?".
 
 How the facts were found, on 2026-10-18 (for this library, version 1.0.0, and for Funcky, which has a newer
-version, again on 2026-11-20): the latest stable package of each library was downloaded from nuget.org and its public types and
+version, again on 2026-12-21): the latest stable package of each library was downloaded from nuget.org and its public types and
 extension methods listed by loading the assemblies; `default` and `null` handling were checked by running small programs; speed and allocation
 are in [Performance](performance.md). Nothing is read from marketing pages, "none found" means the probe found nothing, and the absence of a
 feature is not a statement about a roadmap. Check the current versions before relying on a cell.
 
 ## The type
 
-| | **Wyzely.Functional.Maybe** | CSharpFunctionalExtensions 3.7.0 | LanguageExt 4.4.9 | Funcky 3.8.0 | Optional 4.0.0 | OneOf 3.0.271 |
+| | **Wyzely.Functional.Maybe** | CSharpFunctionalExtensions 3.7.0 | LanguageExt 4.4.9 | Funcky 4.1.0 | Optional 4.0.0 | OneOf 3.0.271 |
 |---|---|---|---|---|---|---|
 | Type | `Maybe<T>` | `Maybe<T>` | `Option<A>` | `Option<T>` | `Option<T>` | `OneOf<T, None>` |
 | Is a struct | yes | yes | yes | yes | yes | yes |
 | Size, `T` = `int` / `string` | 8 B / 16 B | 8 B / 16 B | 8 B / 16 B | 8 B / 16 B | 8 B / 16 B | 12 B / 16 B |
 | Constraint on `T` | `notnull` | none found | none found | none found | none found | none |
 | `default` | none | none | none | none | none | **the first type, with its default value**: `default(OneOf<int, None>)` holds a `0` |
-| Interfaces on the type | `IEquatable`, `IComparable` | `IEquatable`, `IMaybe` | `IEquatable`, `IComparable`, `IEnumerable`, `IOptional`, `ISerializable` | `IEquatable`, `IComparable`, `IOption` | `IEquatable`, `IComparable` | not examined |
+| Interfaces on the type | `IEquatable`, `IComparable` | `IEquatable`, `IMaybe` | `IEquatable`, `IComparable`, `IEnumerable`, `IOptional`, `ISerializable` | `IEquatable`, `IComparable`, `IOption`, `IUnion` | `IEquatable`, `IComparable` | not examined |
 | Ordering operators (`<`, `>`, ...) | yes | none | yes | yes | yes | not applicable |
 | Implicit conversion from `T` | yes (a null reference becomes none) | yes | yes | yes | none | yes (a union converts implicitly from its cases) |
 
@@ -46,16 +46,16 @@ A "some" that can hold `null` is the case this type exists to remove, so it is w
 | | **Wyzely.Functional.Maybe** | CSharpFunctionalExtensions | LanguageExt | Funcky | Optional | OneOf |
 |---|---|---|---|---|---|---|
 | Operations on the type (names) | `Map`, `Bind`, `Filter`, `Any`, `All`, `Contains`, `Tap`, `TapNone`, `OrElse`, `ValueOr`, `Match`, `Switch`, `Select`, `SelectMany`, `Where`, `Zip` (2 to 5), `Flatten`, `AsNullable` | `Map`, `Bind`, `Where`, `Tap`, `TapNoValue`, `Or`, `Match`, `Execute`, `ExecuteNoValue`, `Flatten`, `Choose`, `GetValueOrDefault`, `GetValueOrThrow`, `Select`, `SelectMany`, `BindOptional`, `Optional`, `Required` | about 50 as members plus extensions: `Map`, `Bind`, `Filter`, `Match`, `IfNone`, `IfSome`, `Fold`, `Apply`, `Sum`, `Product`, `Traverse`, `Sequence` and many more | `Select`, `SelectMany`, `Where`, `Match`, `Switch`, `GetOrElse`, `OrElse`, `AndThen`, `Inspect`, `InspectNone`, `Flatten`, `WhereSelect`, `Sequence`, `Traverse` | `Map`, `FlatMap`, `Filter`, `Match`, `MatchSome`, `MatchNone`, `Else`, `Or`, `ValueOr`, `Exists`, `Contains`, `NotNull`, `Flatten`, `Select`, `SelectMany`, `Where` | `MapT0`, `MapT1`, `Match`, `Switch`, `TryPickT0`; no `Bind` or `Filter` |
-| Extension methods in the assembly (all types) | 181 | 1,664 | 5,782 | 836 | 47 | 0 |
-| Of those, mentioning `Task` / `ValueTask` | 76 / 86 | 751 / 634 | 840 / 140 | 10 / 173 | 0 / 0 | 0 / 0 |
-| Asynchronous forms of the operations | all eleven railway operations, each in nine variants (receiver and delegate each synchronous, `Task` or `ValueTask`), under the same name | many, under the same name, for `Task` and `ValueTask` | `...Async` names on `Task<Option<A>>`, and a separate `OptionAsync<A>` type | awaiters for options; no `Map` or `Bind` for `Task<Option<T>>` found | none | none |
+| Extension methods in the assembly (all types) | 181 | 1,664 | 5,782 | 823 | 47 | 0 |
+| Of those, mentioning `Task` / `ValueTask` | 76 / 86 | 751 / 634 | 840 / 140 | 31 / 123 | 0 / 0 | 0 / 0 |
+| Asynchronous forms of the operations | all eleven railway operations, each in nine variants (receiver and delegate each synchronous, `Task` or `ValueTask`), under the same name | many, under the same name, for `Task` and `ValueTask` | `...Async` names on `Task<Option<A>>`, and a separate `OptionAsync<A>` type | awaiters for options; `Select` and `SelectMany` for `Task<Option<T>>` and `ValueTask<Option<T>>` since 4.1.0, no other operation found | none | none |
 | Lookups on a sequence returning it | `FirstOrNone`, `LastOrNone`, `SingleOrNone`, `ElementAtOrNone`, `GetValueOrNone` (read-only dictionaries) | `TryFirst`, `TryLast`, `TryFind` | `HeadOrNone`, `LastOrNone`, `Find`, `Head` and others, for its own collection types too | `FirstOrNone`, `LastOrNone`, `SingleOrNone`, `ElementAtOrNone`, `MaxOrNone`, `MinOrNone`, `AverageOrNone`, `AggregateOrNone` | `FirstOrNone`, `LastOrNone`, `SingleOrNone`, `ElementAtOrNone`, `GetValueOrNone` | none |
 | Keeping the values of the somes in a sequence | `Choose` | `Choose` | `Somes` | `WhereSelect` | `Values` | none |
 | From a nullable | `Maybe.From` | `AsMaybe` | `Optional` | `Option.FromNullable` | `SomeNotNull`, `ToOption` | none |
 | To a nullable | `AsNullable` (value types) | `AsNullable` | `ToNullable` | `ToNullable` | `ToNullable` | none |
 | To and from a result type | `ToResult` and `ToMaybe` in the umbrella package `Wyzely.Functional` (a separate package) | `ToResult`, `ToUnitResult`, `ToInvertedResult`, and `AsMaybe` from a result, in the same package | `ToFin`, `ToEither`, `ToValidation` and others, to its own types | `ToEither`, to its own type | `WithException` (to `Option<T, TException>`) | none |
 | Analyzers in the package | yes (`WYZ0201` to `WYZ0208`) | no | no | yes (built-in analyzers and code fixes) | no | no |
-| Dependencies, per nuspec | none on `net10.0` and later | none | ten, on its only target | none on `net5.0` and later | none | none |
+| Dependencies, per nuspec | none on `net10.0` and later | none | ten, on its only target | none on `net8.0` and later | none | none |
 
 The counts only show how much of each surface exists. They are whole-assembly counts, so for CSharpFunctionalExtensions,
 LanguageExt and Funcky they include everything else the library does, and they are not a measure of quality.
@@ -71,8 +71,10 @@ If you want the whole functional toolbox it is the choice; if you want only an o
 Version 4 is the stable line, and version 5 (in beta) changes the API. Its asynchronous work is a separate type, `OptionAsync<A>`.
 
 **Funcky** has a complete `Option<T>` with the widest set of sequence helpers (`MaxOrNone`, `AverageOrNone`, `AggregateOrNone`, `Traverse`), ships analyzers,
-targets `net10.0`, and is actively maintained. It is a small project (55 stars) with a large API, and it has no `Map` or `Bind` for `Task<Option<T>>`;
-in the benchmarks a synchronous chain allocated 24 B where this library allocated nothing.
+targets `net10.0` and `net11.0`, and is actively maintained. It is a small project (59 stars) with a large API,
+and for `Task<Option<T>>` it has only `Select` and `SelectMany` (since 4.1.0, which took 43 to 49 ns and 216 to 240 B on a completed `Task` in the
+benchmarks, and 58 to 68 ns on a `ValueTask`); in the benchmarks a synchronous chain allocated nothing, like this library's,
+and took 1.0 to 1.9 times as long (level with it, 4.0 ns, for an `int`). Since 4.0.0 `Option<T>` is also a C# union.
 
 **Optional** is a small, mature option type with the usual operations, `Exists`, `Contains` and `MatchSome`/`MatchNone`. It has not had a release since 2018,
 has no asynchronous support, lets a "some" hold `null`, and has no implicit conversion. A synchronous chain in the benchmarks allocated 24 B.

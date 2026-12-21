@@ -13,7 +13,7 @@ public partial class SyncFailure
         .Select(static x => x + 1)
         .SelectMany(static x => x < 0 ? Result.Ok(x) : Result<int>.Error(FunckyRejected))
         .SelectMany(static x => Result.Ok(x * 2))
-        .Match(static x => x, static _ => -1);
+        .Match(static _ => -1, static x => x);
 
     [Benchmark]
     [BenchmarkCategory("Reference")]
@@ -21,5 +21,5 @@ public partial class SyncFailure
         .Select(static c => c.Name)
         .SelectMany(static n => n.Length > 100 ? Result.Ok(n) : Result<string>.Error(FunckyRejected))
         .SelectMany(static n => Result.Ok(n))
-        .Match(static n => n.Length, static _ => -1);
+        .Match(static _ => -1, static n => n.Length);
 }
