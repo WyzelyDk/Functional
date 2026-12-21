@@ -16,19 +16,19 @@ public partial class Combine
 
     [Benchmark]
     [BenchmarkCategory("ValueSuccess")]
-    public int FunckyLib() => _funckyNumbers.Sequence().Match(static x => x.Count, static _ => -1);
+    public int FunckyLib() => _funckyNumbers.Sequence().Match(static _ => -1, static x => x.Count);
 
     [Benchmark]
     [BenchmarkCategory("ValueFailure")]
-    public int FunckyLibFailure() => _funckyNumbersFailed.Sequence().Match(static x => x.Count, static _ => -1);
+    public int FunckyLibFailure() => _funckyNumbersFailed.Sequence().Match(static _ => -1, static x => x.Count);
 
     [Benchmark]
     [BenchmarkCategory("ReferenceSuccess")]
-    public int FunckyLibRef() => _funckyNames.Sequence().Match(static x => x.Count, static _ => -1);
+    public int FunckyLibRef() => _funckyNames.Sequence().Match(static _ => -1, static x => x.Count);
 
     [Benchmark]
     [BenchmarkCategory("ReferenceFailure")]
-    public int FunckyLibRefFailure() => _funckyNamesFailed.Sequence().Match(static x => x.Count, static _ => -1);
+    public int FunckyLibRefFailure() => _funckyNamesFailed.Sequence().Match(static _ => -1, static x => x.Count);
 
     private static Result<T>[] FunckyMake<T>(T value, bool fail)
         where T : notnull

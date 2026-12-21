@@ -17,7 +17,7 @@ public partial class LongChain
         .SelectMany(static x => x != 0 ? Result.Ok(x) : Result<int>.Error(FunckyRejected))
         .SelectMany(static x => Result.Ok(x + 10))
         .Select(static x => x * 2)
-        .Match(static x => x, static _ => -1);
+        .Match(static _ => -1, static x => x);
 
     [Benchmark]
     [BenchmarkCategory("Reference")]
@@ -29,5 +29,5 @@ public partial class LongChain
         .SelectMany(static n => n[0] != ' ' ? Result.Ok(n) : Result<string>.Error(FunckyRejected))
         .SelectMany(static n => Result.Ok(n))
         .Select(static n => n)
-        .Match(static n => n.Length, static _ => -1);
+        .Match(static _ => -1, static n => n.Length);
 }

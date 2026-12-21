@@ -7,7 +7,7 @@ FluentResults, CSharpFunctionalExtensions, ErrorOr, Ardalis.Result, LanguageExt,
 Some are result libraries, some are general functional or union libraries that people use as a result type, and the table says which is which.
 
 How the facts were found, on 2026-10-18 (for this library, version 1.0.0, and for Funcky, which has a newer
-version, again on 2026-11-20, in the same way):
+version, again on 2026-12-21, in the same way):
 
 - **Packages:** the latest stable version of each package was downloaded from nuget.org.
   Target frameworks, dependencies and contents come from the package itself, and public types and extension methods from loading the assemblies.
@@ -29,7 +29,7 @@ check the current version before relying on a cell. The `Maybe` types of these l
 | [Ardalis.Result](https://github.com/ardalis/result) 10.1.0 (2024-10-28) | `Result`, `Result<T>` with a status that mirrors HTTP outcomes | `net6.0`, `net7.0`, `net8.0`, `netstandard2.0` | 1,045 stars; last commit 2026-07-03, after the last release |
 | [LanguageExt](https://github.com/louthy/language-ext) `LanguageExt.Core` 4.4.9 (2024-06-26) | `Fin<A>`, inside a complete functional base library | `netstandard2.0` | 7,083 stars; last commit 2026-10-09; version 5 is in beta (`5.0.0-beta-78`, 2026-10-09) |
 | [OneOf](https://github.com/mcintyre321/OneOf) 3.0.271 (2024-05-16) | no result type: general unions, `OneOf<T0, T1, ...>`, used here as `OneOf<T, Error<string>>` | `netstandard2.0`, `netstandard1.3`, `net45`, `net35` | 4,058 stars; no commit on the default branch since 2024-05-16 |
-| [Funcky](https://github.com/polyadic/funcky) 3.8.0 (2026-10-29) | `Result<T>` (the error is an `Exception`), `Option<T>`, `Either<L, R>` and more | `net5.0` to `net10.0`, `netcoreapp3.1`, `netstandard2.0`, `netstandard2.1` | 55 stars; last commit 2026-11-17 (checked on 2026-11-20) |
+| [Funcky](https://github.com/polyadic/funcky) 4.1.0 (2026-12-15) | `Result<T>` (the error is an `Exception`), `Option<T>`, `Either<L, R>` and more | `net8.0` to `net11.0`, `netstandard2.0`, `netstandard2.1` | 59 stars; last commit 2026-12-15, the release of 4.1.0 (checked on 2026-12-21) |
 | [Optional](https://github.com/nlkl/Optional) 4.0.0 (2018-02-01) | `Option<T, TException>`, next to `Option<T>` | `netstandard2.0`, `netstandard1.0`, `net45`, `net35` | 921 stars; last commit 2018-02-01 |
 
 Things to take from the table:
@@ -38,7 +38,7 @@ Things to take from the table:
   FluentResults has had no commit since July 2025. Ardalis.Result has commits on GitHub after its last package (October 2024);
   we did not look at what they change. OneOf and Optional have had no commit on their default branch for years,
   and Optional has had no release since 2018 (its `5.0.0-alpha` of 2019 never became stable).
-- **Newer .NET targets.** Only ErrorOr and Funcky ship a `net10.0` build, and only FluentResults and Funcky a `net9.0` build.
+- **Newer .NET targets.** Only ErrorOr and Funcky ship a `net10.0` build, only FluentResults and Funcky a `net9.0` build, and only Funcky a `net11.0` build.
   The others run on current .NET through their `net8.0` or `netstandard2.0` build, which normally works, but they are not compiled against it.
 - **LanguageExt 4 is the stable line, 5 is a rewrite in beta.** Everything on this page, including the benchmarks, is about 4.4.9.
   Version 5 changes the API, so do not assume the numbers carry over.
@@ -94,7 +94,7 @@ Only LanguageExt, Funcky and the class-based libraries make a forgotten assignme
 | Ardalis.Result | 32 | 15 / 0 | no | none found | no | `System.Text.Json` (`netstandard2.0` only) |
 | LanguageExt | 5,782 | 840 / 140 | yes (the `Try<A>` family) | not examined | no | ten, on its only target (`netstandard2.0`) |
 | OneOf | 0 | 0 / 0 | no | none found | no | none |
-| Funcky | 836 | 10 / 173 | none found | none found | yes (built-in analyzers and code fixes; the number of rules was not counted) | none on `net5.0` and later; `System.Text.Json` and others on `netcoreapp3.1` and the `netstandard` builds |
+| Funcky | 823 | 31 / 123 | yes (`Result.Try`, `Result.TryAsync`) | none found | yes (built-in analyzers and code fixes; the number of rules was not counted) | none on `net8.0` and later; `System.Text.Json`, `System.Collections.Immutable` and (`netstandard2.0` only) `Microsoft.Bcl.HashCode` on the `netstandard` builds |
 | Optional | 47 | 0 / 0 | no | none found | no | none |
 
 How to read the numbers: they count public extension methods in the whole assembly, so for LanguageExt,
@@ -133,9 +133,18 @@ and nothing is provided for `Task`. A `default` is a success holding the default
 
 **Funcky** is a broad, active functional library (`Option`, `Either`, `Result`, `Reader`, `Lazy`, and many helpers on `IEnumerable`) with built-in analyzers.
 Its `Result<T>` carries an `Exception`, which suits code that already works with exceptions and is costly for failures that are expected:
-creating a failure measured about 19 μs and 17 to 18 KB in the benchmarks,
-hundreds to tens of thousands of times more than the other libraries (we did not investigate why).
-A `default` `Result<T>` throws `NotSupportedException` when matched. We found no `Map` or `Bind` for `Task<Result<T>>`.
+creating a failure measured about 16 μs and 17 to 18 KB in the benchmarks, hundreds to tens of thousands of times more than the other libraries.
+The cause is in its source (read at the 4.0.0 and 4.1.0 tags, not measured separately): `Result<T>.Error(exception)` sets the stack trace of the exception
+when it has none (`ExceptionDispatchInfo.SetCurrentStackTrace`), so every new exception pays for a stack trace;
+an exception that is created once and reused, as in the chains of the benchmarks, pays once.
+`Result.Try` and `Result.TryAsync` catch an exception but let fatal ones and an `OperationCanceledException` through.
+Since 4.0.0 `Result<T>` is also a C# union of `Ok<T>` and `Error`.
+A `default` `Result<T>` throws `NotSupportedException` when matched.
+Since 4.1.0 `Select` and `SelectMany` exist for `Task<Result<T>>` and `ValueTask<Result<T>>`, and we found no other operation for them;
+on a completed `Task` they took 44 to 52 ns and allocated 240 to 264 B in the benchmarks,
+and on a `ValueTask` 69 to 89 ns without allocating.
+The benchmarks of 3.8.0 allocated 88 B in a four-step chain; according to a comment in its source, `Select` and `SelectMany` went through
+`Match` with a lambda that captured the selector, which costs a closure and a delegate per call.
 
 **Optional** is a small option library whose `Option<T, TException>` is usable as a result.
 The package has had no release since 2018, has no `Task` support and no `Try`.
