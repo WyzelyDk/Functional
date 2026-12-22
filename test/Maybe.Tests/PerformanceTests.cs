@@ -74,6 +74,30 @@ public sealed class PerformanceTests
             () => Assert.Equal(0, allocated));
     }
 
+    // Walking a sequence through IEnumerable<T> boxes the enumerator of a List<T> (40 B), unless the JIT has seen only one kind of source at that
+    // call and removes it. A program that passes arrays, lists and lazy sequences to the same method does not get that, so a list is indexed.
+    [Fact]
+    internal void Looking_for_an_element_of_a_list_allocates_nothing()
+    {
+        Assert.SkipWhen(LibraryIsUnoptimised(), UnoptimisedReason);
+        List<int> list = [1, 2, 3, 4, 5, 6, 7, 8];
+        list.FirstOrNone();
+        list.FirstOrNone(static x => x > 5);
+        list.LastOrNone(static x => x < 5);
+        list.SingleOrNone(static x => x == 5);
+
+        var first = AllocationProbe.Smallest(() => list.FirstOrNone());
+        var firstMatching = AllocationProbe.Smallest(() => list.FirstOrNone(static x => x > 5));
+        var lastMatching = AllocationProbe.Smallest(() => list.LastOrNone(static x => x < 5));
+        var singleMatching = AllocationProbe.Smallest(() => list.SingleOrNone(static x => x == 5));
+
+        Assert.Multiple(
+            () => Assert.Equal(0, first),
+            () => Assert.Equal(0, firstMatching),
+            () => Assert.Equal(0, lastMatching),
+            () => Assert.Equal(0, singleMatching));
+    }
+
     private static bool LibraryIsUnoptimised() =>
         typeof(Maybe).Assembly.GetCustomAttribute<DebuggableAttribute>() is { IsJITOptimizerDisabled: true };
 

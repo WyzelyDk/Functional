@@ -46,6 +46,24 @@ public sealed partial class Error
         return HashCodeHelper.Combine(templateHash, codeHash, kindHash, Children.Count);
     }
 
+    private static bool SameItems<TItem>(IReadOnlyList<TItem> left, IReadOnlyList<TItem> right)
+    {
+        if (left.Count != right.Count)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Count; index++)
+        {
+            if (!EqualityComparer<TItem>.Default.Equals(left[index], right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     private bool SameScalars(Error other) =>
         string.Equals(Template, other.Template, StringComparison.Ordinal)
         && string.Equals(Code, other.Code, StringComparison.Ordinal)
@@ -54,7 +72,5 @@ public sealed partial class Error
         && ReferenceEquals(Exception, other.Exception);
 
     private bool SameCollections(Error other) =>
-        Details.SequenceEqual(other.Details)
-        && Context.SequenceEqual(other.Context)
-        && Children.SequenceEqual(other.Children);
+        SameItems(Details, other.Details) && SameItems(Context, other.Context) && SameItems(Children, other.Children);
 }

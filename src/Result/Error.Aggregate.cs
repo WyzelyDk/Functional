@@ -18,7 +18,8 @@ public sealed partial class Error
     public static Error Aggregate(IEnumerable<Error> errors)
     {
         Guard.NotNull(errors, nameof(errors));
-        var leaves = new List<Error>();
+        Error? only = null;
+        List<Error>? leaves = null;
 
         foreach (var error in errors)
         {
@@ -27,21 +28,68 @@ public sealed partial class Error
                 throw new ArgumentException("The errors cannot contain null.", nameof(errors));
             }
 
-            var flattened = error.Flatten();
-            leaves.AddRange(flattened);
+            if (error.IsAggregate)
+            {
+                foreach (var child in error.Children)
+                {
+                    Collect(child, ref only, ref leaves);
+                }
+            }
+            else
+            {
+                Collect(error, ref only, ref leaves);
+            }
         }
 
-        return leaves.Count switch
+        if (leaves is not null)
         {
-            0 => throw new ArgumentException("At least one error is required.", nameof(errors)),
-            1 => leaves[0],
-            _ => CreateAggregate(leaves),
-        };
+            return CreateAggregate(leaves);
+        }
+
+        return only ?? throw new ArgumentException("At least one error is required.", nameof(errors));
     }
 
     /// <summary>Returns the individual errors: the children of an aggregate error, or the error itself.</summary>
     /// <returns>A list with at least one error.</returns>
     public IReadOnlyList<Error> Flatten() => IsAggregate ? Children : new ReadOnlyCollection<Error>([this]);
+
+    /// <summary>
+    /// Keeps the first error in a variable of its own, and creates the list only when a second one arrives,
+    /// so that a single failure among many results costs no list.
+    /// </summary>
+    /// <param name="error">The error to collect.</param>
+    /// <param name="first">The first error that was collected, or <see langword="null"/> when none was.</param>
+    /// <param name="errors">The list of all errors once there are two or more, otherwise <see langword="null"/>.</param>
+    internal static void Collect(Error error, ref Error? first, ref List<Error>? errors)
+    {
+        if (errors is not null)
+        {
+            errors.Add(error);
+        }
+        else if (first is null)
+        {
+            first = error;
+        }
+        else
+        {
+            errors = [first, error];
+        }
+    }
+
+    /// <summary>Does what <see cref="Aggregate(IEnumerable{Error})"/> does for a single error, without a list when the error is not an aggregate.</summary>
+    /// <param name="error">The only error.</param>
+    /// <returns>The error itself, or for an aggregate error a new aggregate of its children.</returns>
+    internal static Error AggregateSingle(Error error)
+    {
+        if (!error.IsAggregate)
+        {
+            return error;
+        }
+
+        var leaves = new List<Error>(error.Children);
+
+        return CreateAggregate(leaves);
+    }
 
     private static Error CreateAggregate(List<Error> leaves)
     {

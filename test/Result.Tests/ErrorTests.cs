@@ -21,6 +21,77 @@ public sealed class ErrorTests
     }
 
     [Fact]
+    internal void The_message_of_a_plain_error_without_braces_is_the_template_itself()
+    {
+        var error = Error.Create("Plain text.");
+
+        Assert.Same(error.Template, error.Message);
+        Assert.Same(error.Template, error.RedactedMessage);
+    }
+
+    [Fact]
+    internal void The_message_of_a_plain_error_collapses_escaped_braces_and_keeps_a_placeholder_without_a_detail()
+    {
+        var error = Error.Create("Use {{braces}} and {Name}.");
+
+        Assert.Equal("Use {braces} and {Name}.", error.Message);
+        Assert.Equal("Use {braces} and {Name}.", error.RedactedMessage);
+    }
+
+    [Fact]
+    internal void The_message_of_an_error_with_details_is_rendered_once()
+    {
+        var error = Error.Create("Upload to {Path} failed.").WithDetail("Path", "a/b.json");
+
+        Assert.Same(error.Message, error.Message);
+        Assert.Same(error.RedactedMessage, error.RedactedMessage);
+    }
+
+    [Fact]
+    internal void A_message_that_outgrows_the_buffer_while_text_is_copied_is_rendered_whole()
+    {
+        var prefix = new string('x', 300);
+
+        var error = Error.Create(prefix + "{Name}").WithDetail("Name", "end");
+
+        Assert.Equal(prefix + "end", error.Message);
+    }
+
+    [Fact]
+    internal void A_message_that_outgrows_the_buffer_several_times_is_rendered_whole()
+    {
+        var names = Enumerable.Range(0, 12).Select(static index => "D" + index).ToArray();
+        var template = string.Join(" | ", names.Select(static name => "{" + name + "}"));
+        var error = names.Aggregate(Error.Create(template), static (current, name) => current.WithDetail(name, new string(name[^1], 300)));
+
+        var expected = string.Join(" | ", names.Select(static name => new string(name[^1], 300)));
+
+        Assert.Equal(expected, error.Message);
+    }
+
+    [Fact]
+    internal void The_description_of_an_error_with_many_frames_is_rendered_whole()
+    {
+        var error = Error.Create("Upload failed.");
+        var frames = Enumerable.Range(0, 40).Select(static index => "Frame " + index).ToArray();
+        error = frames.Aggregate(error, static (current, frame) => current.WithContext(frame));
+
+        var expected = string.Join(": ", frames.Reverse()) + ": Upload failed.";
+
+        Assert.Equal(expected, error.ToString());
+    }
+
+    [Fact]
+    internal void The_message_of_an_aggregate_of_many_errors_is_rendered_whole()
+    {
+        var children = Enumerable.Range(0, 60).Select(static index => Error.Create("Error number " + index + ".")).ToArray();
+
+        var aggregate = Error.Aggregate(children);
+
+        Assert.Equal(string.Join(", ", children.Select(static child => child.Message)), aggregate.Message);
+    }
+
+    [Fact]
     internal void Create_uses_the_given_kind()
     {
         var error = Error.Create("Missing.", ErrorKind.NotFound);
@@ -460,6 +531,26 @@ public sealed class ErrorTests
             () => Assert.NotEqual(baseline, baseline.WithContext("Checkout")),
             () => Assert.NotEqual(baseline, baseline.WithException(new InvalidOperationException())),
             () => Assert.NotEqual(Error.Aggregate([baseline, Error.Create("z")]), Error.Aggregate([baseline, Error.Create("w")])));
+    }
+
+    [Fact]
+    internal void Equality_distinguishes_details_and_context_frames_of_the_same_number()
+    {
+        var baseline = Error.Create("Upload to {Path}.").WithDetail("Path", "a").WithContext("Checkout {Id}", "Id", 1);
+
+        Assert.Multiple(
+            () => Assert.NotEqual(baseline, Error.Create("Upload to {Path}.").WithDetail("Path", "b").WithContext("Checkout {Id}", "Id", 1)),
+            () => Assert.NotEqual(baseline, Error.Create("Upload to {Path}.").WithDetail("Path", "a").WithContext("Checkout {Id}", "Id", 2)),
+            () => Assert.NotEqual(baseline, Error.Create("Upload to {Path}.").WithDetail("Path", "a").WithContext("Import {Id}", "Id", 1)));
+    }
+
+    [Fact]
+    internal void An_error_that_changed_only_its_code_still_equals_its_copy_with_the_same_code()
+    {
+        var rich = Error.Create("Upload to {Path}.").WithDetail("Path", "a").WithContext("Checkout");
+
+        Assert.Equal(rich.WithCode("E1"), rich.WithCode("E1"));
+        Assert.NotEqual(rich.WithCode("E1"), rich.WithCode("E2"));
     }
 
     [Fact]

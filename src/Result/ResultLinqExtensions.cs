@@ -61,7 +61,7 @@ public static class ResultLinqExtensions
 
         if (sourceError is not null)
         {
-            return Result.Failure<TResult>(sourceError);
+            return Result<TResult>.Failed(sourceError);
         }
 
         var inner = collectionSelector(sourceValue);
@@ -69,11 +69,11 @@ public static class ResultLinqExtensions
 
         if (innerError is not null)
         {
-            return Result.Failure<TResult>(innerError);
+            return Result<TResult>.Failed(innerError);
         }
 
         var combined = resultSelector(sourceValue, innerValue);
 
-        return Result.Success(combined);
+        return Result<TResult>.Succeeded(combined);
     }
 }
