@@ -102,6 +102,44 @@ public sealed class MaybeCollectionExtensionsTests
     }
 
     [Fact]
+    internal void FirstOrNone_returns_the_first_element_or_the_first_match_for_a_sequence_that_is_not_a_list()
+    {
+        Assert.Multiple(
+            () => Assert.Equal(1, Lazily(1, 2).FirstOrNone().GetValue()),
+            () => Assert.True(Lazily().FirstOrNone().IsNone),
+            () => Assert.Equal(2, Lazily(1, 2, 4).FirstOrNone(x => x % 2 == 0).GetValue()),
+            () => Assert.True(Lazily(1, 3).FirstOrNone(x => x % 2 == 0).IsNone));
+    }
+
+    [Fact]
+    internal void LastOrNone_and_SingleOrNone_with_a_predicate_work_for_a_sequence_that_is_not_a_list()
+    {
+        Assert.Multiple(
+            () => Assert.Equal(4, Lazily(1, 2, 4, 5).LastOrNone(x => x % 2 == 0).GetValue()),
+            () => Assert.True(Lazily(1, 3).LastOrNone(x => x % 2 == 0).IsNone),
+            () => Assert.Equal(2, Lazily(1, 2, 3).SingleOrNone(x => x == 2).GetValue()),
+            () => Assert.True(Lazily(2, 4).SingleOrNone(x => x % 2 == 0).IsNone),
+            () => Assert.True(Lazily(1, 3).SingleOrNone(x => x % 2 == 0).IsNone));
+    }
+
+    [Fact]
+    internal void The_predicate_of_LastOrNone_sees_every_element_of_a_list_in_order()
+    {
+        var seen = new List<int>();
+
+        var last = new List<int> { 1, 2, 3 }.LastOrNone(x =>
+        {
+            seen.Add(x);
+
+            return x < 3;
+        });
+
+        Assert.Multiple(
+            () => Assert.Equal(2, last.GetValue()),
+            () => Assert.Equal([1, 2, 3], seen));
+    }
+
+    [Fact]
     internal void LastOrNone_returns_the_last_element_or_none_for_a_sequence_that_is_not_a_list()
     {
         Assert.Multiple(

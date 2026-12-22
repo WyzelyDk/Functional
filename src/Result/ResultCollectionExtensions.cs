@@ -64,8 +64,9 @@ public static partial class ResultCollectionExtensions
     {
         Guard.NotNull(results, nameof(results));
 
-        var values = new List<T>();
-        var errors = new List<Error>();
+        var capacity = Result.CapacityOf(results);
+        var values = new List<T>(capacity);
+        List<Error>? errors = null;
 
         foreach (var result in results)
         {
@@ -77,10 +78,13 @@ public static partial class ResultCollectionExtensions
             }
             else
             {
+                errors ??= [];
                 errors.Add(failure);
             }
         }
 
-        return (values, errors);
+        IReadOnlyList<Error> failures = errors is null ? Array.Empty<Error>() : errors;
+
+        return (values, failures);
     }
 }

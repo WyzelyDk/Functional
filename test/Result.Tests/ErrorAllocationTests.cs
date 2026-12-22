@@ -72,6 +72,104 @@ public sealed class ErrorAllocationTests
         Assert.True(plain < withDetail, $"A frame without details allocated {plain} bytes and one with a detail {withDetail}.");
     }
 
+    // The description of an error builds a closure for the frames, and an error without frames used to build it as well before it saw there was nothing to do.
+    [Fact]
+    internal void Describing_a_plain_error_allocates_nothing()
+    {
+        var error = Error.Create("Down.");
+        var text = error.ToString();
+
+        var toString = AllocatedBytes(() => error.ToString());
+        var redacted = AllocatedBytes(() => error.ToRedactedString());
+
+        Assert.Multiple(
+            () => Assert.Same(error.Template, text),
+            () => Assert.Equal(0, toString),
+            () => Assert.Equal(0, redacted));
+    }
+
+    [Fact]
+    internal void Comparing_two_rich_errors_allocates_nothing()
+    {
+        var left = Error.Create("Upload to {Path} failed.").WithDetail("Path", "a/b.json").WithContext("Import");
+        var right = Error.Create("Upload to {Path} failed.").WithDetail("Path", "a/b.json").WithContext("Import");
+
+        var equal = AllocatedBytes(() => left.Equals(right));
+
+        Assert.Multiple(
+            () => Assert.True(left.Equals(right)),
+            () => Assert.Equal(0, equal));
+    }
+
+    // Rendering a message used to build a StringBuilder and a substring for each placeholder (about 250 B) for a text of 26 characters, which is 74 B.
+    // What reading the message adds to creating the error is now the text itself.
+    [Fact]
+    internal void Reading_the_message_of_an_error_with_a_detail_allocates_little_more_than_the_text()
+    {
+        var created = AllocatedBytes(static () => Error.Create("Upload to {Path} failed.").WithDetail("Path", "a/b.json"));
+        var rendered = AllocatedBytes(static () => _ = Error.Create("Upload to {Path} failed.").WithDetail("Path", "a/b.json").Message);
+        var text = "Upload to a/b.json failed.";
+
+        var added = (rendered - created) / Iterations;
+
+        Assert.Multiple(
+            () => Assert.Equal(text, Error.Create("Upload to {Path} failed.").WithDetail("Path", "a/b.json").Message),
+            () => Assert.InRange(added, 0, 96));
+    }
+
+    [Fact]
+    internal void Describing_an_error_with_context_frames_allocates_little_more_than_the_text()
+    {
+        var error = Error.Create("Upload failed.").WithContext("Import").WithContext("Checkout");
+        _ = error.ToString();
+
+        var allocated = AllocatedBytes(() => error.ToString());
+        var text = error.ToString();
+
+        // Every call builds the text again: Checkout: Import: Upload failed. (36 characters, 94 B), and nothing besides it.
+        Assert.Multiple(
+            () => Assert.Equal("Checkout: Import: Upload failed.", text),
+            () => Assert.InRange(allocated / Iterations, 0, 96));
+    }
+
+    [Fact]
+    internal void The_message_of_an_aggregate_error_allocates_little_more_than_the_text()
+    {
+        var aggregate = Error.Aggregate([Error.Create("First."), Error.Create("Second."), Error.Create("Third.")]);
+        var message = aggregate.Message;
+
+        var created = AllocatedBytes(() => Error.Aggregate([Error.Create("First."), Error.Create("Second."), Error.Create("Third.")]));
+        var rendered = AllocatedBytes(() => _ = Error.Aggregate([Error.Create("First."), Error.Create("Second."), Error.Create("Third.")]).Message);
+
+        Assert.Multiple(
+            () => Assert.Equal("First., Second., Third.", message),
+            () => Assert.InRange((rendered - created) / Iterations, 0, 96));
+    }
+
+    private static long AllocatedBytes(Action action)
+    {
+        for (var i = 0; i < 200; i++)
+        {
+            action();
+        }
+
+        var smallest = long.MaxValue;
+
+        for (var round = 0; round < 5; round++)
+        {
+            var before = GC.GetAllocatedBytesForCurrentThread();
+
+            for (var i = 0; i < Iterations; i++)
+            {
+                action();
+            }
+
+            smallest = Math.Min(smallest, GC.GetAllocatedBytesForCurrentThread() - before);
+        }
+
+        return smallest;
+    }
+
     // The smallest of several rounds: a one-off allocation from the runtime itself (compiling a method, say) must not decide the test.
     private static long Allocated(Func<Error> create)
     {

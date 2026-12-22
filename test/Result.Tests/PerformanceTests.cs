@@ -10,6 +10,11 @@ public sealed class PerformanceTests
     private const long CombineTypedCeiling = 600;
     private const long CombineUntypedCeiling = 300;
 
+    // Eight results of an int: the list that holds the values is 32 B and its array of eight ints 56 B, and the enumerator of the source array
+    // is another 32 B until the JIT has optimized the loop. Before the list was given its capacity up front it grew from none to four to
+    // eight and allocated 128 B, 160 B with the enumerator.
+    private const long ListOfEightInts = 128;
+
     private static readonly Error Rejected = Error.Create("Rejected.");
     private static readonly Task<Result<int>> CompletedResult = Task.FromResult(Result.Success(43));
     private static readonly Task<string> CompletedText = Task.FromResult("done");
@@ -183,6 +188,97 @@ public sealed class PerformanceTests
         Assert.Multiple(
             () => Assert.True(typed.IsCompletedSuccessfully),
             () => Assert.True(untyped.IsCompletedSuccessfully));
+    }
+
+    [Fact]
+    internal void Combining_eight_successful_results_allocates_only_the_list_of_their_values()
+    {
+        var results = Enumerable.Repeat(Result.Success(43), 8).ToArray();
+        Result.Combine(results);
+
+        var allocated = AllocationProbe.Smallest(() => Result.Combine(results), out var combined);
+
+        Assert.Multiple(
+            () => Assert.Equal(8, combined.GetValue().Count),
+            () => Assert.InRange(allocated, 0, ListOfEightInts));
+    }
+
+    [Fact]
+    internal void Combining_eight_results_of_which_one_failed_allocates_no_more_than_for_eight_successes()
+    {
+        var results = Enumerable.Repeat(Result.Success(43), 8).ToArray();
+        results[4] = Result.Failure<int>(Rejected);
+        Result.Combine(results);
+
+        var allocated = AllocationProbe.Smallest(() => Result.Combine(results), out var combined);
+
+        Assert.Multiple(
+            () => Assert.Same(Rejected, combined.GetError()),
+            () => Assert.InRange(allocated, 0, ListOfEightInts));
+    }
+
+    [Fact]
+    internal void Combining_eight_results_without_a_value_of_which_one_failed_allocates_nothing_for_the_error()
+    {
+        var results = Enumerable.Repeat(Result.Success(), 8).ToArray();
+        results[4] = Result.Failure(Rejected);
+        Result.Combine(results);
+
+        var allocated = AllocationProbe.Smallest(() => Result.Combine(results), out var combined);
+
+        Assert.Multiple(
+            () => Assert.Same(Rejected, combined.GetError()),
+            () => Assert.InRange(allocated, 0, 32));
+    }
+
+    [Fact]
+    internal void Aggregating_a_single_error_that_is_not_an_aggregate_allocates_nothing_for_the_result()
+    {
+        var errors = new[] { Rejected };
+        Error.Aggregate(errors);
+
+        var allocated = AllocationProbe.Smallest(() => Error.Aggregate(errors), out var aggregate);
+
+        Assert.Multiple(
+            () => Assert.Same(Rejected, aggregate),
+            () => Assert.InRange(allocated, 0, 32));
+    }
+
+    [Fact]
+    internal void Partitioning_eight_successful_results_allocates_only_the_list_of_their_values()
+    {
+        var results = Enumerable.Repeat(Result.Success(43), 8).ToArray();
+        results.Partition();
+
+        var allocated = AllocationProbe.Smallest(() => results.Partition(), out var partitioned);
+
+        Assert.Multiple(
+            () => Assert.Equal(8, partitioned.Values.Count),
+            () => Assert.Empty(partitioned.Errors),
+            () => Assert.InRange(allocated, 0, ListOfEightInts));
+    }
+
+    // The error of the one result that failed is the error of the zipped result, as it is: the params array of the failure helper and the list
+    // it built to find that out were 184 B for nothing.
+    [Fact]
+    internal void Zipping_with_one_failed_result_hands_back_its_error_without_allocating()
+    {
+        var failed = Result.Failure<int>(Rejected);
+        var one = Result.Success(1);
+        var two = Result.Success(2);
+        var three = Result.Success(3);
+        var four = Result.Success(4);
+        failed.Zip(one);
+        one.Zip(two, failed, three, four);
+
+        var arityTwo = AllocationProbe.Smallest(() => failed.Zip(one), out var zippedTwo);
+        var arityFive = AllocationProbe.Smallest(() => one.Zip(two, failed, three, four), out var zippedFive);
+
+        Assert.Multiple(
+            () => Assert.Same(Rejected, zippedTwo.GetError()),
+            () => Assert.Same(Rejected, zippedFive.GetError()),
+            () => Assert.Equal(0, arityTwo),
+            () => Assert.Equal(0, arityFive));
     }
 
     private static Result<IReadOnlyList<int>> CombineCompleted(ValueTask<Result<int>>[] tasks) => Result.Combine(tasks).GetAwaiter().GetResult();

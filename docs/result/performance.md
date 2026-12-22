@@ -41,6 +41,7 @@ and carries it on). The chains never allocate a new payload, so the allocation c
 and the time relative to this library (smaller than `1.0×` means faster than this library). The ratio is left out when this library's own time is below 0.5 ns,
 as a ratio of such small numbers says nothing. The measurement setup: BenchmarkDotNet 0.15.8, .NET 10.0.15, an Intel Core Ultra 7 265H, Windows 11,
 the in-process toolchain, 5 warm-up and 10 measured iterations of 100 ms per benchmark, one full run on 2026-12-21.
+The table *Combining results* is from a second full run later the same day, after `Combine` had been optimized; the other tables are from the first run.
 
 **What "nearest equivalent" means.** The chains are written the way a user of each library would write them, with the closest operations it has:
 
@@ -275,24 +276,24 @@ ErrorOr, Ardalis.Result, Optional and OneOf do not, so a loop that a user would 
 
 | Library | `int`, all succeed | `int`, one fails | `string`, all succeed | `string`, one fails |
 |---|---|---|---|---|
-| **Wyzely.Functional.Result** | 25.0 ns, 128 B | 69.4 ns, 432 B | 33.1 ns, 176 B | 75.6 ns, 480 B |
-| CSharpFunctionalExtensions 3.7.0 | 149 ns, 448 B (6.0×) | 218 ns, 816 B (3.1×) | 135 ns, 528 B (4.1×) | 188 ns, 888 B (2.5×) |
-| FluentResults 4.0.0 | 222 ns, 1104 B (8.9×) | 197 ns, 640 B (2.8×) | 208 ns, 1136 B (6.3×) | 157 ns, 640 B (2.1×) |
-| ErrorOr 2.1.1 | 14.5 ns, 88 B (0.6×) | 10.0 ns, 88 B (0.1×) | 23.6 ns, 120 B (0.7×) | 13.8 ns, 120 B (0.2×) |
-| Ardalis.Result 10.1.0 | 15.5 ns, 88 B (0.6×) | 10.0 ns, 88 B (0.1×) | 23.7 ns, 120 B (0.7×) | 14.1 ns, 120 B (0.2×) |
-| LanguageExt 4.4.9 `Fin<A>` | 35.5 ns, 128 B (1.4×) | 19.1 ns, 72 B (0.3×) | 52.2 ns, 176 B (1.6×) | 21.2 ns, 88 B (0.3×) |
-| Funcky 4.1.0 `Result<T>` | 101 ns, 168 B (4.0×) | 60.1 ns, 88 B (0.9×) | 116 ns, 232 B (3.5×) | 67.5 ns, 120 B (0.9×) |
-| Optional 4.0.0 `Option<T, TException>` | 14.0 ns, 88 B (0.6×) | 9.87 ns, 88 B (0.1×) | 20.8 ns, 120 B (0.6×) | 12.6 ns, 120 B (0.2×) |
-| OneOf 3.0.271 | 14.6 ns, 88 B (0.6×) | 11.0 ns, 88 B (0.2×) | 20.9 ns, 120 B (0.6×) | 12.0 ns, 120 B (0.2×) |
+| **Wyzely.Functional.Result** | 16.5 ns, 88 B | 17.2 ns, 88 B | 25.3 ns, 120 B | 23.8 ns, 120 B |
+| CSharpFunctionalExtensions 3.7.0 | 166 ns, 448 B (10×) | 228 ns, 816 B (13×) | 151 ns, 528 B (6.0×) | 216 ns, 888 B (9.1×) |
+| FluentResults 4.0.0 | 242 ns, 1104 B (15×) | 236 ns, 640 B (14×) | 237 ns, 1136 B (9.4×) | 173 ns, 640 B (7.3×) |
+| ErrorOr 2.1.1 | 17.3 ns, 88 B (1.1×) | 9.49 ns, 88 B (0.6×) | 24.3 ns, 120 B (1.0×) | 14.4 ns, 120 B (0.6×) |
+| Ardalis.Result 10.1.0 | 22.1 ns, 88 B (1.3×) | 10.3 ns, 88 B (0.6×) | 26.1 ns, 120 B (1.0×) | 16.8 ns, 120 B (0.7×) |
+| LanguageExt 4.4.9 `Fin<A>` | 44.0 ns, 128 B (2.7×) | 19.4 ns, 72 B (1.1×) | 55.9 ns, 176 B (2.2×) | 26.8 ns, 88 B (1.1×) |
+| Funcky 4.1.0 `Result<T>` | 98.5 ns, 168 B (6.0×) | 65.7 ns, 88 B (3.8×) | 122 ns, 232 B (4.8×) | 69.3 ns, 120 B (2.9×) |
+| Optional 4.0.0 `Option<T, TException>` | 17.3 ns, 88 B (1.1×) | 10.1 ns, 88 B (0.6×) | 29.4 ns, 120 B (1.2×) | 12.6 ns, 120 B (0.5×) |
+| OneOf 3.0.271 | 17.4 ns, 88 B (1.1×) | 9.98 ns, 88 B (0.6×) | 21.7 ns, 120 B (0.9×) | 12.7 ns, 120 B (0.5×) |
 
-> **The hand-written loops are faster, and they do less.** A loop stops at the first failure and keeps one error (ErrorOr, Ardalis.Result,
-> Optional and OneOf: 10 to 24 ns, 88 to 120 B). `Combine` in this library reads every result and aggregates the errors of all the failures,
-> so that a consumer sees them at once; that is the difference between 10 to 14 ns and 69 to 76 ns in the failing columns.
-> Among the libraries that offer the operation this one is the fastest when all succeed (25 and 33 ns;
-> LanguageExt 36 and 52 ns) and allocates the same as LanguageExt.
-> When one fails it is behind LanguageExt, and behind Funcky (69 against 60 ns for the `int`, 76 against 68 ns for the `string`).
-> They are probably stopping at the first failure (we read that from the times, not from their code).
-> We did not investigate the 128 B on the success path, against 88 B for the loops.
+> **Level with the hand-written loops when everything succeeds, and 7 to 11 ns behind when one result fails.**
+> A loop stops at the first failure and keeps one error (ErrorOr, Ardalis.Result, Optional and OneOf: 9.5 to 29 ns, 88 to 120 B),
+> while `Combine` in this library reads every result, so that it can aggregate the errors of all the failures and a consumer sees them at once.
+> It gives the list of values its capacity up front and returns a single failure as it is, so it allocates what the loops allocate (88 and 120 B).
+> All succeeding it took 16.5 and 25 ns against 17 to 22 and 22 to 29 ns for the loops; with one failure 17 and 24 ns against 9.5 to 10 and 12.6 to 17 ns.
+> Among the libraries that offer the operation this one is the fastest and allocates the least
+> (LanguageExt 44 and 56 ns, 128 and 176 B on success; Funcky 99 and 122 ns, 168 and 232 B).
+> Before the change, in the first run of the day, it took 25 and 33 ns and 128 and 176 B on success, and 69 and 76 ns and 432 and 480 B with one failure.
 
 ### What the numbers say
 
@@ -331,9 +332,9 @@ ErrorOr, Ardalis.Result, Optional and OneOf do not, so a loop that a user would 
 - **Conditional steps cost what the steps they replace cost.**
   `MapIf`, `BindIf` and `EnsureNot` took 1.7 ns (`int`) and 3.3 ns (`Customer`) in a four-step chain, close to the version written with `Map`,
   `Bind` and `Ensure`. Use them for the readability.
-- **`Combine` is fastest of the libraries that offer it when everything succeeds,
-  but a hand-written loop is faster, because it stops at the first failure and this one collects every error.**
-  All succeeding it took 25 to 33 ns and 128 to 176 B for eight results; with one failure 69 to 76 ns, against 10 to 14 ns for the loops.
+- **`Combine` is the fastest of the libraries that offer it, level with a hand-written loop when everything succeeds and 7 to 11 ns behind when one fails.**
+  A loop stops at the first failure and this one collects every error.
+  All succeeding it took 16 to 25 ns and 88 to 120 B for eight results; with one failure 17 to 24 ns and the same bytes, against 9.5 to 17 ns for the loops.
 - **Value type and reference type behave alike.** The struct libraries allocate nothing in either; the class-based libraries allocate in both.
   Where a reference payload costs more, it is the larger struct (24 B instead of 16 B in most libraries), not an allocation.
 
@@ -343,7 +344,9 @@ ErrorOr, Ardalis.Result, Optional and OneOf do not, so a loop that a user would 
   The previous full run (2026-11-20, .NET 10.0.15) differs from this one by a median of 16 % per table cell (217 compared, every cell with a time
   except Funcky, which changed version), with the worst at 47 % and 33 of the 201 cells of 2 ns or more above 25 %; the library code changed between them.
   A repeat on the same day, with the same code and only the Funcky package changed, differed by a median of 4 % (217 cells; the worst was
-  ErrorOr in the four-step `int` chain, 9.42 and 5.34 ns), so the noise within a session is much smaller than the difference between days.
+  ErrorOr in the four-step `int` chain, 9.42 and 5.34 ns), and a second full run later that day, after the library changes, differed from the first
+  by a median of 8 % for the cells of the other libraries, which the changes did not touch.
+  The noise within a day is therefore much smaller than the difference between days, but not zero.
   The ratios of sub-10 ns benchmarks are the least stable. Creating a plain `Error` took 15.4 ns in the previous run and 9.66 ns in this one,
   so even a number that is the baseline of its table is not a constant (the four-step `int` chain of this library took 5.03 ns and 4.60 ns).
   The runtime's tiered profile-guided optimization changes how well it inlines delegate calls,

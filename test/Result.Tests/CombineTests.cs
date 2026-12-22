@@ -47,6 +47,34 @@ public sealed class CombineTests
     }
 
     [Fact]
+    internal void Combine_keeps_the_children_of_a_single_failed_aggregate_error()
+    {
+        var aggregate = Error.Aggregate([First, Second]);
+
+        var result = Result.Combine([Result.Success(), Result.Failure(aggregate)]);
+
+        Assert.Equal([First, Second], result.GetError().Children);
+    }
+
+    [Fact]
+    internal void Combine_of_typed_results_keeps_the_children_of_a_single_failed_aggregate_error()
+    {
+        var aggregate = Error.Aggregate([First, Second]);
+
+        var result = Result.Combine([Result.Success(1), Result.Failure<int>(aggregate)]);
+
+        Assert.Equal([First, Second], result.GetError().Children);
+    }
+
+    [Fact]
+    internal void Combine_of_typed_results_returns_the_single_error_itself_when_one_result_failed()
+    {
+        var result = Result.Combine([Result.Success(1), Result.Failure<int>(First)]);
+
+        Assert.Same(First, result.GetError());
+    }
+
+    [Fact]
     internal void Combine_treats_a_default_result_as_a_success()
     {
         Result[] results = [Result.Success(), default];

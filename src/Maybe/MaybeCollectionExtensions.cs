@@ -21,6 +21,11 @@ public static partial class MaybeCollectionExtensions
     {
         Guard.NotNull(source, nameof(source));
 
+        if (source is IList<T> list)
+        {
+            return list.Count == 0 ? default : Maybe<T>.Of(list[0]);
+        }
+
         using var enumerator = source.GetEnumerator();
 
         return enumerator.MoveNext() ? Maybe<T>.Of(enumerator.Current) : default;
@@ -38,6 +43,21 @@ public static partial class MaybeCollectionExtensions
     {
         Guard.NotNull(source, nameof(source));
         Guard.NotNull(predicate, nameof(predicate));
+
+        if (source is IList<T> list)
+        {
+            for (var index = 0; index < list.Count; index++)
+            {
+                var candidate = list[index];
+
+                if (predicate(candidate))
+                {
+                    return Maybe<T>.Of(candidate);
+                }
+            }
+
+            return default;
+        }
 
         foreach (var item in source)
         {
@@ -93,6 +113,22 @@ public static partial class MaybeCollectionExtensions
         var found = false;
         T last = default!;
 
+        if (source is IList<T> list)
+        {
+            for (var index = 0; index < list.Count; index++)
+            {
+                var candidate = list[index];
+
+                if (predicate(candidate))
+                {
+                    last = candidate;
+                    found = true;
+                }
+            }
+
+            return found ? Maybe<T>.Of(last) : default;
+        }
+
         foreach (var item in source)
         {
             if (predicate(item))
@@ -143,6 +179,11 @@ public static partial class MaybeCollectionExtensions
     {
         Guard.NotNull(source, nameof(source));
         Guard.NotNull(predicate, nameof(predicate));
+
+        if (source is IList<T> list)
+        {
+            return SingleOfList(list, predicate);
+        }
 
         var found = false;
         T single = default!;
@@ -267,5 +308,32 @@ public static partial class MaybeCollectionExtensions
                 }
             }
         }
+    }
+
+    private static Maybe<T> SingleOfList<T>(IList<T> list, Func<T, bool> predicate)
+        where T : notnull
+    {
+        var found = false;
+        T single = default!;
+
+        for (var index = 0; index < list.Count; index++)
+        {
+            var candidate = list[index];
+
+            if (!predicate(candidate))
+            {
+                continue;
+            }
+
+            if (found)
+            {
+                return default;
+            }
+
+            single = candidate;
+            found = true;
+        }
+
+        return found ? Maybe<T>.Of(single) : default;
     }
 }

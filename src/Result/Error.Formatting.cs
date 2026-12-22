@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Wyzely.Functional;
 
 /// <content>
@@ -27,34 +25,55 @@ public sealed partial class Error
             return template;
         }
 
-        var builder = new StringBuilder(template.Length + 16);
-        var position = 0;
+        Span<char> initial = stackalloc char[StackBufferLength];
+        var buffer = new TextBuffer(initial);
 
-        while (position < template.Length)
+        try
         {
-            position = AppendNext(builder, template, position, details, redact);
-        }
+            var position = 0;
 
-        return builder.ToString();
+            while (position < template.Length)
+            {
+                var remaining = template.AsSpan(position);
+                var brace = remaining.IndexOfAny('{', '}');
+
+                if (brace < 0)
+                {
+                    buffer.Append(remaining);
+                    break;
+                }
+
+                var text = remaining[..brace];
+                buffer.Append(text);
+                position = AppendBrace(ref buffer, template, position + brace, details, redact);
+            }
+
+            return buffer.ToString();
+        }
+        finally
+        {
+            buffer.Dispose();
+        }
     }
 
-    private static int AppendNext(StringBuilder builder, string template, int position, IReadOnlyList<ErrorDetail> details, bool redact)
+    // The position is at a brace: a doubled one stands for itself, a single opening one starts a placeholder, a single closing one is text.
+    private static int AppendBrace(ref TextBuffer buffer, string template, int position, IReadOnlyList<ErrorDetail> details, bool redact)
     {
         var current = template[position];
 
         if (IsEscapedBrace(template, position))
         {
-            builder.Append(current);
+            buffer.Append(current);
 
             return position + 2;
         }
 
         if (current == '{')
         {
-            return AppendPlaceholder(builder, template, position, details, redact);
+            return AppendPlaceholder(ref buffer, template, position, details, redact);
         }
 
-        builder.Append(current);
+        buffer.Append(current);
 
         return position + 1;
     }
@@ -64,62 +83,102 @@ public sealed partial class Error
         && position + 1 < template.Length
         && template[position + 1] == template[position];
 
-    private static int AppendPlaceholder(StringBuilder builder, string template, int start, IReadOnlyList<ErrorDetail> details, bool redact)
+    private static int AppendPlaceholder(ref TextBuffer buffer, string template, int start, IReadOnlyList<ErrorDetail> details, bool redact)
     {
         var end = template.IndexOf('}', start + 1);
 
         if (end < 0)
         {
-            builder.Append(template, start, template.Length - start);
+            var rest = template.AsSpan(start);
+            buffer.Append(rest);
 
             return template.Length;
         }
 
-        var name = template.Substring(start + 1, end - start - 1);
+        var name = template.AsSpan(start + 1, end - start - 1);
         var found = false;
 
         for (var index = 0; index < details.Count && !found; index++)
         {
-            if (string.Equals(details[index].Name, name, StringComparison.Ordinal))
+            if (name.Equals(details[index].Name, StringComparison.Ordinal))
             {
                 var rendered = details[index].Render(redact);
-                builder.Append(rendered);
+                buffer.Append(rendered);
                 found = true;
             }
         }
 
         if (!found)
         {
-            builder.Append(template, start, end - start + 1);
+            var placeholder = template.AsSpan(start, end - start + 1);
+            buffer.Append(placeholder);
         }
 
         return end + 1;
     }
 
-    private string BuildMessage(bool redact)
+    // The messages are written into a buffer on the stack, so that a message costs the finished string and nothing else.
+    // There are no lambdas here either: they would capture redact, and a closure is built when the method that holds them is entered.
+    private string BuildMessage(bool redact) => IsAggregate ? BuildAggregateMessage(redact) : Format(Template, Details, redact);
+
+    private string BuildAggregateMessage(bool redact)
     {
-        if (!IsAggregate)
+        var separator = ResultConfiguration.Current.ChildSeparator;
+        var children = Children;
+        Span<char> initial = stackalloc char[StackBufferLength];
+        var buffer = new TextBuffer(initial);
+
+        try
         {
-            return Format(Template, Details, redact);
+            for (var index = 0; index < children.Count; index++)
+            {
+                if (index > 0)
+                {
+                    buffer.Append(separator);
+                }
+
+                var description = children[index].Describe(redact);
+                buffer.Append(description);
+            }
+
+            return buffer.ToString();
         }
-
-        var descriptions = Children.Select(child => child.Describe(redact));
-
-        return string.Join(ResultConfiguration.Current.ChildSeparator, descriptions);
+        finally
+        {
+            buffer.Dispose();
+        }
     }
 
     private string Describe(bool redact)
     {
         var message = redact ? RedactedMessage : Message;
+
+        return Context.Count == 0 ? message : DescribeWithContext(message, redact);
+    }
+
+    private string DescribeWithContext(string message, bool redact)
+    {
         var separator = ResultConfiguration.Current.ContextSeparator;
+        var frames = Context;
+        Span<char> initial = stackalloc char[StackBufferLength];
+        var buffer = new TextBuffer(initial);
 
-        if (Context.Count == 0)
+        try
         {
-            return message;
+            for (var index = 0; index < frames.Count; index++)
+            {
+                var frameMessage = redact ? frames[index].RedactedMessage : frames[index].Message;
+                buffer.Append(frameMessage);
+                buffer.Append(separator);
+            }
+
+            buffer.Append(message);
+
+            return buffer.ToString();
         }
-
-        var frames = Context.Select(frame => redact ? frame.RedactedMessage : frame.Message);
-
-        return string.Join(separator, frames) + separator + message;
+        finally
+        {
+            buffer.Dispose();
+        }
     }
 }

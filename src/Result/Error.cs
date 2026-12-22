@@ -28,6 +28,9 @@ namespace Wyzely.Functional;
 [JsonConverter(typeof(ErrorJsonGuard))]
 public sealed partial class Error : IEquatable<Error>
 {
+    // The characters on the stack that a message is written into before it moves to a rented array: most messages fit.
+    private const int StackBufferLength = 128;
+
     private static readonly IReadOnlyList<ErrorDetail> NoDetails = new ReadOnlyCollection<ErrorDetail>(Array.Empty<ErrorDetail>());
     private static readonly IReadOnlyList<ErrorFrame> NoContext = new ReadOnlyCollection<ErrorFrame>(Array.Empty<ErrorFrame>());
     private static readonly IReadOnlyList<Error> NoChildren = new ReadOnlyCollection<Error>(Array.Empty<Error>());

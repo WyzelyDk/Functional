@@ -105,6 +105,14 @@ public readonly partial struct Result
         return CombineValueTasks(results, CombineCore);
     }
 
+    /// <summary>
+    /// The number of items when the sequence knows it without being enumerated, otherwise zero: the capacity to give a list that will hold them.
+    /// </summary>
+    /// <typeparam name="TItem">The type of the items.</typeparam>
+    /// <param name="items">The sequence.</param>
+    /// <returns>The number of items, or zero when it is not known up front.</returns>
+    internal static int CapacityOf<TItem>(IEnumerable<TItem> items) => items is ICollection<TItem> collection ? collection.Count : 0;
+
     // A value task that has already completed successfully is read as it is, so that no Task is made for it; only the others become tasks,
     // and the call waits for those alone. Every value task is consumed once. An exception of the sequence ends up in the returned task, as it does
     // for a sequence of tasks.
@@ -173,34 +181,41 @@ public readonly partial struct Result
         return combine(slots);
     }
 
-    private static int CapacityOf<TItem>(IEnumerable<TItem> items) => items is ICollection<TItem> collection ? collection.Count : 0;
-
     private static Result CombineCore(IEnumerable<Result> results)
     {
+        Error? first = null;
         List<Error>? errors = null;
 
         foreach (var result in results)
         {
             if (result.TryGetError(out var error))
             {
-                errors ??= [];
-                errors.Add(error);
+                Error.Collect(error, ref first, ref errors);
             }
         }
 
-        if (errors is null)
+        if (errors is not null)
+        {
+            var aggregate = Error.Aggregate(errors);
+
+            return Failure(aggregate);
+        }
+
+        if (first is null)
         {
             return Success();
         }
 
-        var aggregate = Error.Aggregate(errors);
+        var only = Error.AggregateSingle(first);
 
-        return Failure(aggregate);
+        return Failure(only);
     }
 
     private static Result<IReadOnlyList<T>> CombineCore<T>(IEnumerable<Result<T>> results)
     {
-        var values = new List<T>();
+        var capacity = CapacityOf(results);
+        var values = new List<T>(capacity);
+        Error? first = null;
         List<Error>? errors = null;
 
         foreach (var result in results)
@@ -213,18 +228,24 @@ public readonly partial struct Result
             }
             else
             {
-                errors ??= [];
-                errors.Add(failure);
+                Error.Collect(failure, ref first, ref errors);
             }
         }
 
-        if (errors is null)
+        if (errors is not null)
+        {
+            var aggregate = Error.Aggregate(errors);
+
+            return Failure<IReadOnlyList<T>>(aggregate);
+        }
+
+        if (first is null)
         {
             return Success<IReadOnlyList<T>>(values);
         }
 
-        var aggregate = Error.Aggregate(errors);
+        var only = Error.AggregateSingle(first);
 
-        return Failure<IReadOnlyList<T>>(aggregate);
+        return Failure<IReadOnlyList<T>>(only);
     }
 }

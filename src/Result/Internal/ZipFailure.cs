@@ -11,12 +11,22 @@ internal static class ZipFailure
     /// The error of each result in argument order, with <see langword="null"/> for the ones that succeeded. At least one must be an error.
     /// </param>
     /// <returns>A failed result with the single error, or with an aggregate of every error in argument order.</returns>
-    internal static Result<T> Of<T>(params Error?[] errors)
+    internal static Result<T> Of<T>(params ReadOnlySpan<Error?> errors)
     {
-        var failures = errors.OfType<Error>().ToList();
+        Error? first = null;
+        List<Error>? failures = null;
 
-        var error = failures.Count == 1 ? failures[0] : Error.Aggregate(failures);
+        foreach (var error in errors)
+        {
+            if (error is not null)
+            {
+                Error.Collect(error, ref first, ref failures);
+            }
+        }
 
-        return Result<T>.Failed(error);
+        // With a single failure there is no list, and the error is the error of the zipped result as it is.
+        var combined = failures is null ? first : Error.Aggregate(failures);
+
+        return Result<T>.Failed(combined!);
     }
 }
