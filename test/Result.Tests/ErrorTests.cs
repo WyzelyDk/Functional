@@ -92,6 +92,26 @@ public sealed class ErrorTests
     }
 
     [Fact]
+    internal void A_single_closing_brace_is_text()
+    {
+        var error = Error.Create("Value } here and {Name}.").WithDetail("Name", "x");
+
+        Assert.Equal("Value } here and x.", error.Message);
+    }
+
+    [Fact]
+    internal void A_closing_brace_at_the_end_of_the_template_is_text()
+    {
+        Assert.Equal("Ends with }", Error.Create("Ends with }").Message);
+    }
+
+    [Fact]
+    internal void Doubled_closing_braces_stand_for_one()
+    {
+        Assert.Equal("a } b", Error.Create("a }} b").Message);
+    }
+
+    [Fact]
     internal void Create_uses_the_given_kind()
     {
         var error = Error.Create("Missing.", ErrorKind.NotFound);
