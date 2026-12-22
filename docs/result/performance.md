@@ -41,7 +41,8 @@ and carries it on). The chains never allocate a new payload, so the allocation c
 and the time relative to this library (smaller than `1.0×` means faster than this library). The ratio is left out when this library's own time is below 0.5 ns,
 as a ratio of such small numbers says nothing. The measurement setup: BenchmarkDotNet 0.15.8, .NET 10.0.15, an Intel Core Ultra 7 265H, Windows 11,
 the in-process toolchain, 5 warm-up and 10 measured iterations of 100 ms per benchmark, one full run on 2026-12-21.
-The table *Combining results* is from a second full run later the same day, after `Combine` had been optimized; the other tables are from the first run.
+The tables *Creating a failure*, *Code that can throw, turned into a result* and *Combining results* are from a second full run later the same day,
+after the library had been optimized for them; the other tables are from the first run.
 
 **What "nearest equivalent" means.** The chains are written the way a user of each library would write them, with the closest operations it has:
 
@@ -137,22 +138,25 @@ A method that is not inlined creates a failed result with a new error and return
 
 | Library | Value type (`int`) | Reference type (`Customer`) |
 |---|---|---|
-| **Wyzely.Functional.Result** | 9.66 ns, 96 B | 10.1 ns, 96 B |
-| CSharpFunctionalExtensions 3.7.0 | 0.916 ns, 0 B (0.09×) | 0.955 ns, 0 B (0.09×) |
-| FluentResults 4.0.0 | 42.2 ns, 360 B (4.4×) | 43.9 ns, 360 B (4.3×) |
-| ErrorOr 2.1.1 | 7.63 ns, 88 B (0.8×) | 7.86 ns, 88 B (0.8×) |
-| Ardalis.Result 10.1.0 | 9.04 ns, 96 B (0.9×) | 9.07 ns, 104 B (0.9×) |
-| LanguageExt 4.4.9 `Fin<A>` | 5.47 ns, 48 B (0.6×) | 5.66 ns, 48 B (0.6×) |
-| Funcky 4.1.0 `Result<T>` | 16 μs, 17560 B (1660×) | 16 μs, 18025 B (1591×) |
-| Optional 4.0.0 `Option<T, TException>` | 1.17 ns, 0 B (0.1×) | 0.912 ns, 0 B (0.09×) |
-| OneOf 3.0.271 | 0.938 ns, 0 B (0.1×) | 0.980 ns, 0 B (0.1×) |
-| Wyzely, a rich error (kind, detail, context frame) | 39.5 ns, 368 B (4.1×) | n/a |
+| **Wyzely.Functional.Result** | 6.06 ns, 64 B | 6.43 ns, 64 B |
+| CSharpFunctionalExtensions 3.7.0 | 0.812 ns, 0 B (0.1×) | 1.01 ns, 0 B (0.2×) |
+| FluentResults 4.0.0 | 46.8 ns, 360 B (7.7×) | 46.6 ns, 360 B (7.3×) |
+| ErrorOr 2.1.1 | 7.94 ns, 88 B (1.3×) | 6.96 ns, 88 B (1.1×) |
+| Ardalis.Result 10.1.0 | 8.50 ns, 96 B (1.4×) | 8.09 ns, 104 B (1.3×) |
+| LanguageExt 4.4.9 `Fin<A>` | 4.53 ns, 48 B (0.7×) | 5.05 ns, 48 B (0.8×) |
+| Funcky 4.1.0 `Result<T>` | 16 μs, 17559 B (2701×) | 17 μs, 18026 B (2703×) |
+| Optional 4.0.0 `Option<T, TException>` | 1.14 ns, 0 B (0.2×) | 0.532 ns, 0 B (0.08×) |
+| OneOf 3.0.271 | 0.951 ns, 0 B (0.2×) | 1.25 ns, 0 B (0.2×) |
+| Wyzely, a rich error (kind, detail, context frame) | 44.2 ns, 416 B (7.3×) | n/a |
 
-> **Why this library is not the fastest here.** An error is an object here: a plain one is 96 B and takes about 10 ns to create,
-> because it can carry a message template, details, a kind, a code, a cause and context. CSharpFunctionalExtensions,
-> Optional and OneOf are faster because their error is a string literal or a struct, which costs nothing to create, and they cannot carry any of that.
-> Among the libraries whose error is an object this library allocates about the same (ErrorOr 88 B, Ardalis.Result 96 to 104 B) but was slower to create it
-> in this run (9.7 to 10.1 ns, against 7.6 to 9.1 ns for those two), and LanguageExt (48 B, 5.5 ns) is smaller and faster.
+> **Why this library is not the fastest here.** An error is an object here: a plain one is 64 B and takes about 6 ns to create,
+> because it can carry a message template, a kind, a code and a cause, and, in a second object that only a rich error has, details, context and children.
+> CSharpFunctionalExtensions, Optional and OneOf are faster because their error is a string literal or a struct, which costs nothing to create,
+> and they cannot carry any of that.
+> Among the libraries whose error is an object this library is now faster to create than ErrorOr (88 B, 7.0 to 7.9 ns)
+> and Ardalis.Result (96 to 104 B, 8.1 to 8.5 ns)
+> and allocates less than both; only LanguageExt (48 B, 4.5 to 5.1 ns) is smaller and faster.
+> The price is paid by a rich error, which has a second object: 416 B and 44 ns for a kind, a detail and a context frame, against 368 B and 40 ns before.
 > Every factory builds exactly one object (`ErrorAllocationTests`). An error that is created once and reused, as in the chains above, costs nothing.
 
 ### A completed `Task<Result<T>>` as the receiver
@@ -225,21 +229,21 @@ a lookup that throws for the `Customer`). A throw costs microseconds whatever th
 
 | Library | `int`, call succeeds | `int`, call throws | `Customer`, call succeeds | `Customer`, call throws |
 |---|---|---|---|---|
-| **Wyzely.Functional.Result** | 5.51 ns, 0 B | 1.5 μs, 560 B | 2.81 ns, 0 B | 1.4 μs, 552 B |
-| CSharpFunctionalExtensions 3.7.0 | 12.2 ns, 0 B (2.2×) | 1.4 μs, 464 B (1.0×) | 11.6 ns, 0 B (4.1×) | 1.4 μs, 456 B (1.0×) |
-| FluentResults 4.0.0 | 33.2 ns, 208 B (6.0×) | 1.6 μs, 1080 B (1.1×) | 32.1 ns, 208 B (11×) | 1.6 μs, 1072 B (1.2×) |
-| ErrorOr 2.1.1 | 6.82 ns, 0 B (1.2×) | 1.4 μs, 552 B (0.9×) | 4.26 ns, 0 B (1.5×) | 1.3 μs, 544 B (0.9×) |
-| Ardalis.Result 10.1.0 | 10.7 ns, 64 B (1.9×) | 1.4 μs, 560 B (1.0×) | 8.40 ns, 72 B (3.0×) | 1.3 μs, 560 B (0.9×) |
-| LanguageExt 4.4.9 `Fin<A>` | 30.3 ns, 200 B (5.5×) | 1.6 μs, 664 B (1.0×) | 28.1 ns, 208 B (10×) | 1.4 μs, 536 B (1.0×) |
-| Funcky 4.1.0 `Result<T>` | 6.16 ns, 0 B (1.1×) | 4.7 μs, 3449 B (3.1×) | 4.13 ns, 0 B (1.5×) | 4.6 μs, 3896 B (3.2×) |
-| Optional 4.0.0 `Option<T, TException>` | 6.63 ns, 0 B (1.2×) | 1.4 μs, 464 B (0.9×) | 3.91 ns, 0 B (1.4×) | 1.2 μs, 328 B (0.9×) |
-| OneOf 3.0.271 | 7.50 ns, 0 B (1.4×) | 1.4 μs, 464 B (1.0×) | 4.10 ns, 0 B (1.5×) | 1.3 μs, 456 B (0.9×) |
+| **Wyzely.Functional.Result** | 6.64 ns, 0 B | 1.6 μs, 528 B | 2.02 ns, 0 B | 1.6 μs, 520 B |
+| CSharpFunctionalExtensions 3.7.0 | 11.7 ns, 0 B (1.8×) | 1.5 μs, 464 B (0.9×) | 10.7 ns, 0 B (5.3×) | 1.6 μs, 456 B (1.0×) |
+| FluentResults 4.0.0 | 34.2 ns, 208 B (5.2×) | 1.9 μs, 1080 B (1.2×) | 31.3 ns, 208 B (15×) | 1.7 μs, 1072 B (1.1×) |
+| ErrorOr 2.1.1 | 7.59 ns, 0 B (1.1×) | 1.5 μs, 552 B (0.9×) | 4.79 ns, 0 B (2.4×) | 1.5 μs, 544 B (0.9×) |
+| Ardalis.Result 10.1.0 | 11.7 ns, 64 B (1.8×) | 1.5 μs, 560 B (0.9×) | 7.73 ns, 72 B (3.8×) | 1.4 μs, 560 B (0.9×) |
+| LanguageExt 4.4.9 `Fin<A>` | 26.8 ns, 200 B (4.0×) | 1.6 μs, 664 B (1.0×) | 28.9 ns, 208 B (14×) | 1.4 μs, 536 B (0.9×) |
+| Funcky 4.1.0 `Result<T>` | 8.98 ns, 0 B (1.4×) | 5.5 μs, 3449 B (3.4×) | 4.10 ns, 0 B (2.0×) | 5.0 μs, 3896 B (3.2×) |
+| Optional 4.0.0 `Option<T, TException>` | 7.75 ns, 0 B (1.2×) | 1.5 μs, 464 B (0.9×) | 4.39 ns, 0 B (2.2×) | 1.3 μs, 328 B (0.8×) |
+| OneOf 3.0.271 | 8.28 ns, 0 B (1.2×) | 1.5 μs, 464 B (0.9×) | 3.76 ns, 0 B (1.9×) | 1.4 μs, 456 B (0.9×) |
 
 > **Why this library is not the fastest on the failure columns.**
 > A throw costs about 2 μs whatever the library does, and the columns differ by less than the run-to-run noise of an exception
-> (1.2 to 1.6 μs in this run, 1.4 to 2.0 μs in the previous one, 2026-11-20).
-> This library allocates 96 B more than a hand-written `try`/`catch` that returns a string or a struct, and that is the `Error` object.
-> On the success columns it is the fastest. Funcky is about three times slower on the failure path (about 4.7 μs).
+> (1.3 to 1.9 μs in this run, 1.2 to 1.6 μs in the first run of the day, 1.4 to 2.0 μs on 2026-11-20).
+> This library allocates 64 B more than a hand-written `try`/`catch` that returns a string or a struct, and that is the `Error` object.
+> On the success columns it is the fastest. Funcky is about three times slower on the failure path (about 5 μs).
 
 ### Conditional steps
 
@@ -306,7 +310,8 @@ ErrorOr, Ardalis.Result, Optional and OneOf do not, so a loop that a user would 
   OneOf took 6.5 ns and Funcky 7.1 to 8.2 ns (both also without allocating), CSharpFunctionalExtensions and Optional two to three times as long,
   and ErrorOr 17 to 18 ns and 88 B (its list of errors), Ardalis.Result 320 to 352 B, FluentResults 1,200 B.
 - **Creating an error is a cost of its own, and this library is not the cheapest at it** (see the note under the table).
-  A plain `Error` is one object, 96 B and about 10 ns, and a rich one with a detail and a context frame is 368 B and about 40 ns.
+  A plain `Error` is one object, 64 B and about 6 ns (it was 96 B and about 10 ns), and a rich one with a detail and a context frame
+  is 416 B and about 44 ns (it was 368 B and about 40 ns).
   Funcky's `Result<T>.Error(exception)` took about 16 μs and 17 to 18 KB: its source records the stack trace of an exception that has none
   (see the [comparison](comparison.md)), which is a cost per new exception; a reused exception pays once.
 - **Returning a result from a method costs 1 to 4 ns for every struct library, and the differences are a few tenths of a nanosecond.**
@@ -325,10 +330,10 @@ ErrorOr, Ardalis.Result, Optional and OneOf do not, so a loop that a user would 
   and FluentResults and Ardalis.Result allocated (1,056 B and 256 to 288 B).
 - **A synchronous result followed by an asynchronous step** allocated 80 B in this library and CSharpFunctionalExtensions (the task of the `Map`),
   and nothing when the code checks the result and awaits by hand; the by-hand version took 28 to 32 % less time in this library's case.
-- **`Try` on the success path** took 3 to 6 ns and allocated nothing in this library, and 4 to 8 ns in Funcky (`Result.Try`),
+- **`Try` on the success path** took 2 to 7 ns and allocated nothing in this library, and 4 to 9 ns in Funcky (`Result.Try`),
   Optional, OneOf and ErrorOr (hand-written `try`/`catch` for the last three, so the cost is the `try` region).
-  CSharpFunctionalExtensions took about 12 ns, and FluentResults and LanguageExt 28 to 33 ns and about 200 B.
-  **On the failure path every library took 1.2 to 1.6 μs, which is the cost of the exception**, except Funcky at about 4.7 μs and 3.4 to 3.9 KB.
+  CSharpFunctionalExtensions took 11 to 12 ns, and FluentResults and LanguageExt 27 to 34 ns and about 200 B.
+  **On the failure path every library took 1.3 to 1.9 μs, which is the cost of the exception**, except Funcky at about 5 μs and 3.4 to 3.9 KB.
 - **Conditional steps cost what the steps they replace cost.**
   `MapIf`, `BindIf` and `EnsureNot` took 1.7 ns (`int`) and 3.3 ns (`Customer`) in a four-step chain, close to the version written with `Map`,
   `Bind` and `Ensure`. Use them for the readability.

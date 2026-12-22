@@ -71,6 +71,8 @@ public sealed partial class Error
         && IsTransient == other.IsTransient
         && ReferenceEquals(Exception, other.Exception);
 
+    // Two plain errors, and a copy that shares what its original holds, have nothing to compare.
     private bool SameCollections(Error other) =>
-        SameItems(Details, other.Details) && SameItems(Context, other.Context) && SameItems(Children, other.Children);
+        ReferenceEquals(_rich, other._rich)
+        || (SameItems(Details, other.Details) && SameItems(Context, other.Context) && SameItems(Children, other.Children));
 }

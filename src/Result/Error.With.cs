@@ -16,18 +16,18 @@ public sealed partial class Error
     {
         Guard.NotNullOrWhiteSpace(code, nameof(code));
 
-        return new(Template, Kind, code, IsTransient, Exception, Details, Context, Children);
+        return new(Template, Kind, code, IsTransient, Exception, _rich);
     }
 
     /// <summary>Returns a copy of the error with another kind.</summary>
     /// <param name="kind">The new kind.</param>
     /// <returns>A modified copy of the error.</returns>
-    public Error WithKind(ErrorKind kind) => new(Template, kind, Code, IsTransient, Exception, Details, Context, Children);
+    public Error WithKind(ErrorKind kind) => new(Template, kind, Code, IsTransient, Exception, _rich);
 
     /// <summary>Returns a copy of the error that is, or is not, marked as transient.</summary>
     /// <param name="isTransient"><see langword="true"/> when retrying later might succeed.</param>
     /// <returns>A modified copy of the error.</returns>
-    public Error WithTransient(bool isTransient = true) => new(Template, Kind, Code, isTransient, Exception, Details, Context, Children);
+    public Error WithTransient(bool isTransient = true) => new(Template, Kind, Code, isTransient, Exception, _rich);
 
     /// <summary>Returns a copy of the error with one more structured detail.</summary>
     /// <param name="name">The name of the detail. It fills the <c>{name}</c> placeholder of the message template.</param>
@@ -52,7 +52,7 @@ public sealed partial class Error
     {
         Guard.NotNull(exception, nameof(exception));
 
-        return new(Template, Kind, Code, IsTransient, exception, Details, Context, Children);
+        return new(Template, Kind, Code, IsTransient, exception, _rich);
     }
 
     /// <summary>Returns a copy of the error with a context frame as the new outermost frame.</summary>

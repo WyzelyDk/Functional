@@ -160,7 +160,7 @@ It still works, and in the benchmarks a four-step chain allocated 24 B and took 
 - **A `default` result is a success.** An unassigned field or array slot counts as "it worked",
   as in CSharpFunctionalExtensions, ErrorOr and OneOf; LanguageExt treats it as a failure and Funcky throws.
   Collect results with `Combine`, `Partition` or `SelectInParallel` instead of an array that you fill yourself.
-- **Failures allocate.** An `Error` is an object (96 B for a plain one, 368 B with a detail and a context frame),
+- **Failures allocate.** An `Error` is an object (64 B for a plain one, 416 B with a detail and a context frame),
   where a string literal or a struct error costs nothing to create. The success path allocates nothing; a failure that is created on every call does.
 - **Chaining on a `Task` allocates.** On a `Task<Result<T>>` that is already completed, each step that changes the result makes a new task (160 B for a `Map`,
   `Ensure`, `Bind` chain; steps that leave the result as it was hand back the task they received).

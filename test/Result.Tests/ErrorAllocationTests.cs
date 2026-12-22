@@ -72,6 +72,52 @@ public sealed class ErrorAllocationTests
         Assert.True(plain < withDetail, $"A frame without details allocated {plain} bytes and one with a detail {withDetail}.");
     }
 
+    // The object of a plain error holds the template, the kind, the code, the exception, the flag and one reference to what only a rich error has
+    // (details, context frames, children and the cached messages): 64 B on a 64-bit runtime. It was 96 B when each of those was a field of its own.
+    [Fact]
+    internal void A_plain_error_is_one_object_of_at_most_64_bytes()
+    {
+        var allocated = Allocated(static () => Error.Create("Down."));
+
+        Assert.InRange(allocated / Iterations, 0, 64);
+    }
+
+    [Fact]
+    internal void An_error_of_a_named_kind_is_one_object_of_at_most_64_bytes()
+    {
+        var allocated = Allocated(static () => Error.Create("Down.", ErrorKind.Unavailable));
+
+        Assert.InRange(allocated / Iterations, 0, 64);
+    }
+
+    // A change of the code, the kind, the transient flag or the exception leaves the details, the context frames and the children as they were,
+    // so the copy shares what the original holds for them and is one object of 64 B again, however rich the original was.
+    [Fact]
+    internal void Changing_the_code_of_a_rich_error_allocates_one_plain_object()
+    {
+        var error = Error.Create("Upload to {Path} failed.").WithDetail("Path", "a/b.json").WithContext("Import");
+
+        var allocated = Allocated(() => error.WithCode("UPLOAD"));
+
+        Assert.InRange(allocated / Iterations, 0, 64);
+    }
+
+    [Fact]
+    internal void Changing_the_kind_the_flag_or_the_exception_of_a_rich_error_allocates_one_plain_object()
+    {
+        var error = Error.Create("Upload to {Path} failed.").WithDetail("Path", "a/b.json").WithContext("Import");
+        var exception = new InvalidOperationException("Bad.");
+
+        var kind = Allocated(() => error.WithKind(ErrorKind.Unavailable));
+        var transient = Allocated(() => error.WithTransient());
+        var withException = Allocated(() => error.WithException(exception));
+
+        Assert.Multiple(
+            () => Assert.InRange(kind / Iterations, 0, 64),
+            () => Assert.InRange(transient / Iterations, 0, 64),
+            () => Assert.InRange(withException / Iterations, 0, 64));
+    }
+
     // The description of an error builds a closure for the frames, and an error without frames used to build it as well before it saw there was nothing to do.
     [Fact]
     internal void Describing_a_plain_error_allocates_nothing()

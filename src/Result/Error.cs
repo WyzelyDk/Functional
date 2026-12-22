@@ -35,10 +35,8 @@ public sealed partial class Error : IEquatable<Error>
     private static readonly IReadOnlyList<ErrorFrame> NoContext = new ReadOnlyCollection<ErrorFrame>(Array.Empty<ErrorFrame>());
     private static readonly IReadOnlyList<Error> NoChildren = new ReadOnlyCollection<Error>(Array.Empty<Error>());
 
-    [SuppressMessage("Style", "IDE0032", Justification = "The message is rendered lazily on first use, so it cannot be an auto-property.")]
-    private string? _message;
-    [SuppressMessage("Style", "IDE0032", Justification = "The message is rendered lazily on first use, so it cannot be an auto-property.")]
-    private string? _redactedMessage;
+    // What only a rich error has. A plain error, which is the one that is created in a hot path, holds no more than a null here.
+    private readonly Rich? _rich;
 
     [SuppressMessage(
         "Sonar",
@@ -59,9 +57,20 @@ public sealed partial class Error : IEquatable<Error>
         Code = code;
         IsTransient = isTransient;
         Exception = exception;
-        Details = details;
-        Context = context;
-        Children = children;
+
+        var isPlain = ReferenceEquals(details, NoDetails) && ReferenceEquals(context, NoContext) && ReferenceEquals(children, NoChildren);
+        _rich = isPlain ? null : new Rich(details, context, children);
+    }
+
+    // A copy that changes none of what a rich error holds shares it with the original, so it is one object, however rich the original was.
+    private Error(string template, ErrorKind kind, string? code, bool isTransient, Exception? exception, Rich? rich)
+    {
+        Template = template;
+        Kind = kind;
+        Code = code;
+        IsTransient = isTransient;
+        Exception = exception;
+        _rich = rich;
     }
 
     /// <summary>Gets the message template of the error, for example <c>Upload to {Path} failed</c>. It is a stable identity for grouping.</summary>
@@ -74,13 +83,13 @@ public sealed partial class Error : IEquatable<Error>
     /// The context frames are not part of the message; <see cref="ToString"/> includes them.
     /// For an aggregate error the message joins the descriptions of the children with <see cref="ResultOptions.ChildSeparator"/> (<c>, </c> by default).
     /// </remarks>
-    public string Message => _message ??= BuildMessage(redact: false);
+    public string Message => _rich is null ? Format(Template, NoDetails, redact: false) : _rich.Message ??= BuildMessage(redact: false);
 
     /// <summary>
     /// Gets the message like <see cref="Message"/>, but with the value of every sensitive detail replaced by
     /// <see cref="ResultOptions.RedactedValue"/> (<c>***</c> by default).
     /// </summary>
-    public string RedactedMessage => _redactedMessage ??= BuildMessage(redact: true);
+    public string RedactedMessage => _rich is null ? Format(Template, NoDetails, redact: true) : _rich.RedactedMessage ??= BuildMessage(redact: true);
 
     /// <summary>Gets the optional, stable, machine-readable code of the error, or <see langword="null"/>.</summary>
     public string? Code { get; }
@@ -95,18 +104,31 @@ public sealed partial class Error : IEquatable<Error>
     public Exception? Exception { get; }
 
     /// <summary>Gets the structured details of the error, in the order they were added.</summary>
-    public IReadOnlyList<ErrorDetail> Details { get; }
+    public IReadOnlyList<ErrorDetail> Details => _rich?.Details ?? NoDetails;
 
     /// <summary>Gets the context frames of the error, outermost first.</summary>
     /// <remarks>
     /// A frame is added by <see cref="WithContext(string)"/> each time the error passes a layer that knows more about the situation.
     /// A frame is a message template with details of its own, so a value that a layer adds is structured, and can be redacted, like the details of the error.
     /// </remarks>
-    public IReadOnlyList<ErrorFrame> Context { get; }
+    public IReadOnlyList<ErrorFrame> Context => _rich?.Context ?? NoContext;
 
     /// <summary>Gets the individual errors of an aggregate error. It is empty for an error that is not an aggregate.</summary>
-    public IReadOnlyList<Error> Children { get; }
+    public IReadOnlyList<Error> Children => _rich?.Children ?? NoChildren;
 
     /// <summary>Gets a value indicating whether this error combines several individual errors.</summary>
-    public bool IsAggregate => Children.Count > 0;
+    public bool IsAggregate => _rich is not null && _rich.Children.Count > 0;
+
+    private sealed class Rich(IReadOnlyList<ErrorDetail> details, IReadOnlyList<ErrorFrame> context, IReadOnlyList<Error> children)
+    {
+        internal IReadOnlyList<ErrorDetail> Details { get; } = details;
+
+        internal IReadOnlyList<ErrorFrame> Context { get; } = context;
+
+        internal IReadOnlyList<Error> Children { get; } = children;
+
+        internal string? Message { get; set; }
+
+        internal string? RedactedMessage { get; set; }
+    }
 }
