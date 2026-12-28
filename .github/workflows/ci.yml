@@ -209,7 +209,7 @@ jobs:
       # no account, no token and no permissions, so it also works for pull requests from forks. The classes that the regular expression
       # source generator writes are not our code and not measured.
       - name: Merge the coverage reports
-        uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
+        uses: danielpalme/ReportGenerator-GitHub-Action@9535cb1281eb2ecd399e00e357c7edeaab0403a7 # 5.6.4
         with:
           reports: '**/TestResults/*.cobertura.xml'
           targetdir: ${{ runner.temp }}/coveragereport
